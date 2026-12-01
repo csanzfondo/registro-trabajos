@@ -17,6 +17,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
   :root{
     --ink:#16243C;
@@ -229,12 +230,66 @@
   .firma-badge{display:flex;align-items:center;gap:6px;background:var(--green-soft);color:var(--green);
     border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:600;margin-top:6px;display:none;}
   .firma-badge.show{display:flex;}
+
+  /* ---------- Cabecera con usuario ---------- */
+  .appbar{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .brand{min-width:0;}
+  .user-chip{display:flex;align-items:center;gap:7px;flex-shrink:0;background:rgba(255,255,255,.1);color:#fff;
+    border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 11px;
+    font-family:var(--font-body);font-size:11.5px;font-weight:600;cursor:pointer;transition:background .15s;}
+  .user-chip:active{background:rgba(255,255,255,.2);}
+  .user-chip.confirm{background:var(--signal);border-color:var(--signal);}
+  .user-chip[hidden]{display:none;}
+
+  /* ---------- Pantalla de acceso ---------- */
+  .login-screen{position:absolute;inset:0;z-index:30;background:var(--ink);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;overflow-y:auto;
+    padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));}
+  .login-screen[hidden]{display:none;}
+  .login-logo{width:68px;height:68px;border-radius:50%;margin-bottom:18px;}
+  .login-title{font-family:var(--font-display);font-weight:800;font-size:24px;color:#fff;margin:0 0 4px;text-align:center;}
+  .login-sub{font-size:13px;color:#A9B5C8;margin:0 0 26px;text-align:center;}
+  .login-card{width:100%;max-width:340px;background:var(--surface);border-radius:18px;padding:22px 20px 20px;
+    box-shadow:0 22px 44px -18px rgba(0,0,0,.55);}
+  .pass-wrap{position:relative;}
+  .pass-wrap input{padding-right:84px;}
+  .pass-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:none;
+    color:var(--steel);font-family:var(--font-body);font-size:12px;font-weight:600;padding:8px 10px;cursor:pointer;}
+  .login-err{min-height:18px;font-size:12px;line-height:1.4;color:var(--red);margin:-4px 0 12px;}
+  .login-card .btn-primary{margin-top:0;}
+  .login-card .btn[disabled]{opacity:.65;cursor:default;}
+
+  /* ---------- Rol operario: solo crear y consultar ---------- */
+  .rol-operario .tab[data-tab="ajustes"]{display:none;}
 </style>
 </head>
 <body>
 
 <div class="device">
   <div class="loading-veil" id="loadingVeil"><div class="spin"></div><span>Cargando partes…</span></div>
+
+  <div class="login-screen" id="loginScreen" hidden>
+    <img class="login-logo" src="icon-192.png" alt="Logo" width="68" height="68">
+    <h1 class="login-title">Registro de trabajos</h1>
+    <p class="login-sub">Accede con tu usuario</p>
+    <div class="login-card">
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="l-user">Usuario</label>
+          <input type="text" id="l-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="admin u operario">
+        </div>
+        <div class="field">
+          <label for="l-pass">Contraseña</label>
+          <div class="pass-wrap">
+            <input type="password" id="l-pass" autocomplete="current-password" placeholder="••••••••">
+            <button type="button" class="pass-toggle" id="passToggle">Mostrar</button>
+          </div>
+        </div>
+        <div class="login-err" id="loginErr" role="alert"></div>
+        <button type="submit" class="btn btn-primary" id="loginBtn">Entrar</button>
+      </form>
+    </div>
+  </div>
 
   <div class="appbar">
     <div class="brand">
@@ -246,6 +301,10 @@
         <div class="brand-sub">Detalles</div>
       </div>
     </div>
+    <button type="button" class="user-chip" id="logoutBtn" hidden title="Cerrar sesión">
+      <span id="userRoleLabel">Admin</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+    </button>
   </div>
 
   <main>
@@ -496,6 +555,15 @@ let selectedOperarios = new Set();
 let editingId = null;
 let activeFilter = 'Todos';
 let confirmingDeleteId = null;
+const DOMINIO_USUARIOS = '@registro-partes.app';
+const EMAIL_ADMIN = 'admin' + DOMINIO_USUARIOS;
+const EMAIL_OPERARIO = 'operario' + DOMINIO_USUARIOS;
+let rolActual = null;
+let emailActual = '';
+let appIniciada = false;
+function esAdmin(){ return rolActual === 'admin'; }
+// El administrador edita todo; el operario, solo los partes creados desde la cuenta de operario
+function puedeEditar(p){ return esAdmin() || (rolActual === 'operario' && !!p && !!p.creadoPor && p.creadoPor === emailActual); }
 
 const $ = (id) => document.getElementById(id);
 
@@ -520,6 +588,7 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
+const auth = firebase.auth();
 try{ db.enablePersistence({ synchronizeTabs: true }); }catch(e){ /* sin caché offline si no está disponible, no es crítico */ }
 
 const partesCol = db.collection('partes');
@@ -532,11 +601,12 @@ async function loadAll(){
   try{
     const snap = await configDoc.get();
     if(snap.exists) settings = Object.assign(settings, snap.data());
+    else if(esAdmin()) await configDoc.set(settings);
   }catch(e){ /* se mantienen los valores por defecto hasta que haya conexión */ }
 
   try{
     const seededSnap = await seededDoc.get();
-    if(!seededSnap.exists){
+    if(!seededSnap.exists && esAdmin()){
       const batch = db.batch();
       RAW_SEED_PARTES.forEach((p, i) => {
         const id = 'seed_' + i;
@@ -553,7 +623,7 @@ async function loadAll(){
       renderOperarioChips();
       if(document.querySelector('.tab.active')?.dataset.tab === 'ajustes') renderAjustes();
     }
-  });
+  }, ()=>{ /* sin permisos o sin conexión: se mantienen los ajustes actuales */ });
 
   return new Promise((resolve)=>{
     partesCol.onSnapshot((snapshot)=>{
@@ -567,9 +637,9 @@ async function loadAll(){
         if(activeTab === 'historial') renderHistorial();
         if(activeTab === 'ajustes') renderAjustes();
       }
-    }, ()=>{
+    }, (err)=>{
       if(!firestoreListo){ firestoreListo = true; resolve(); }
-      showToast('Sin conexión con la base de datos compartida.');
+      showToast(err && err.code === 'permission-denied' ? 'Sin permisos para ver los datos.' : 'Sin conexión con la base de datos compartida.');
     });
   });
 }
@@ -581,6 +651,15 @@ async function guardarParteEnNube(data){
 async function borrarParteEnNube(id){
   try{ await partesCol.doc(id).delete(); }
   catch(e){ showToast('No se pudo eliminar en la base de datos compartida.'); }
+}
+// El administrador guarda los ajustes completos; el operario solo añade un nombre a la lista
+async function guardarNuevoOperario(nombre){
+  try{
+    if(esAdmin()) await configDoc.set(settings);
+    else await configDoc.update({ operarios: firebase.firestore.FieldValue.arrayUnion(nombre) });
+  }catch(e){
+    showToast(esAdmin() ? 'No se pudo guardar la configuración.' : 'Operario añadido solo en este parte (no se pudo guardar en la lista).');
+  }
 }
 async function persistSettings(){
   try{ await configDoc.set(settings); }
@@ -670,6 +749,7 @@ document.querySelectorAll('.tab').forEach(btn=>{
   btn.addEventListener('click', ()=> switchTab(btn.dataset.tab));
 });
 function switchTab(name){
+  if(name === 'ajustes' && !esAdmin()) return;
   document.querySelectorAll('.tab').forEach(b=> b.classList.toggle('active', b.dataset.tab===name));
   document.querySelectorAll('.screen').forEach(s=> s.classList.remove('active'));
   $('screen-'+name).classList.add('active');
@@ -729,9 +809,10 @@ function renderOperarioChips(){
     const confirmAdd = ()=>{
       const clean = input.value.trim();
       if(clean){
-        if(!settings.operarios.includes(clean)) settings.operarios.push(clean);
+        const esNuevo = !settings.operarios.includes(clean);
+        if(esNuevo) settings.operarios.push(clean);
         selectedOperarios.add(clean);
-        persistSettings();
+        if(esNuevo) guardarNuevoOperario(clean);
         clearFieldError('operario');
       }
       addingOperario = false;
@@ -844,6 +925,8 @@ $('parteForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
   if(!validateForm()) return;
 
+  const original = editingId ? partes.find(p=> p.id===editingId) : null;
+  if(editingId && !puedeEditar(original)){ showToast('No tienes permiso para editar este parte.'); resetForm(); return; }
   const horas = computeHoras();
   const data = {
     id: editingId || ('p_'+Date.now()),
@@ -865,6 +948,9 @@ $('parteForm').addEventListener('submit', async (e)=>{
     firma: getFirmaBase64(),
     createdAt: editingId ? ((partes.find(p=>p.id===editingId) || {}).createdAt || Date.now()) : Date.now(),
   };
+
+  const creador = editingId ? ((original && original.creadoPor) || '') : emailActual;
+  if(creador) data.creadoPor = creador;
 
   const wasEditing = !!editingId;
   showToast(wasEditing ? 'Parte actualizado' : 'Parte guardado correctamente');
@@ -897,7 +983,7 @@ function resetForm(){
 
 function editParte(id){
   const p = partes.find(x=> x.id===id);
-  if(!p) return;
+  if(!p || !puedeEditar(p)) return;
   editingId = id;
   $('f-numero').value = p.numero;
   $('ticketPreview').textContent = p.numero;
@@ -925,6 +1011,7 @@ function editParte(id){
 }
 
 function deleteParte(id){
+  if(!esAdmin()) return;
   showToast('Parte eliminado');
   borrarParteEnNube(id);
 }
@@ -998,23 +1085,23 @@ function renderHistorial(){
         ${p.notas ? `<div class="d-row"><div class="d-label">Notas</div>${escapeHtml(p.notas)}</div>` : ''}
         ${p.responsable ? `<div class="d-row"><div class="d-label">Responsable</div>${escapeHtml(p.responsable)}${p.dni ? ' · ' + escapeHtml(p.dni) : ''}</div>` : ''}
         ${p.firma ? `<div class="d-row"><div class="d-label">Firma</div><img src="${p.firma}" style="max-width:100%;border-radius:6px;border:1px solid var(--line);margin-top:4px;background:#fff;" alt="Firma"></div>` : ''}
-        ${confirmingDeleteId === p.id ? `
+        ${confirmingDeleteId === p.id && esAdmin() ? `
         <div class="card-actions">
           <div class="icon-btn" data-action="cancel-delete" data-id="${p.id}">Cancelar</div>
           <div class="icon-btn danger" data-action="confirm-delete" data-id="${p.id}">Sí, eliminar</div>
         </div>
-        ` : `
+        ` : (puedeEditar(p) ? `
         <div class="card-actions">
           <div class="icon-btn" data-action="edit" data-id="${p.id}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v16h16v-7"/><path d="M18.5 2.5a2.121 2.121 0 113 3L10 17l-4 1 1-4z"/></svg>
             Editar
           </div>
-          <div class="icon-btn danger" data-action="delete" data-id="${p.id}">
+          ${esAdmin() ? `<div class="icon-btn danger" data-action="delete" data-id="${p.id}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
             Eliminar
-          </div>
+          </div>` : ''}
         </div>
-        `}
+        ` : '')}
       </div>
     `;
     card.addEventListener('click', (ev)=>{
@@ -1237,7 +1324,91 @@ async function init(){
     $('loadingVeil').style.display = 'none';
   }
 }
-init();
+/* ---------------- Acceso (login) y roles ---------------- */
+function mostrarErrorLogin(msg){ $('loginErr').textContent = msg || ''; }
+
+function aplicarRol(){
+  document.querySelector('.device').classList.toggle('rol-operario', rolActual === 'operario');
+  $('userRoleLabel').textContent = esAdmin() ? 'Admin' : 'Operario';
+  $('logoutBtn').title = 'Cerrar sesión (' + (esAdmin() ? 'administrador' : 'operario') + ')';
+  $('logoutBtn').hidden = false;
+}
+
+$('passToggle').addEventListener('click', ()=>{
+  const campo = $('l-pass');
+  const ver = campo.type === 'password';
+  campo.type = ver ? 'text' : 'password';
+  $('passToggle').textContent = ver ? 'Ocultar' : 'Mostrar';
+});
+
+$('loginForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const usuario = $('l-user').value.trim().toLowerCase();
+  const clave = $('l-pass').value;
+  if(!usuario || !clave){ mostrarErrorLogin('Introduce usuario y contraseña.'); return; }
+  const email = usuario.includes('@') ? usuario : usuario + DOMINIO_USUARIOS;
+  const btn = $('loginBtn');
+  btn.disabled = true; btn.textContent = 'Entrando…';
+  mostrarErrorLogin('');
+  try{
+    await auth.signInWithEmailAndPassword(email, clave);
+    $('l-pass').value = '';
+  }catch(err){
+    const c = err && err.code;
+    if(c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email'){
+      mostrarErrorLogin('Usuario o contraseña incorrectos.');
+    }else if(c === 'auth/too-many-requests'){
+      mostrarErrorLogin('Demasiados intentos. Espera unos minutos y vuelve a probar.');
+    }else if(c === 'auth/network-request-failed'){
+      mostrarErrorLogin('Sin conexión. Comprueba tu cobertura e inténtalo de nuevo.');
+    }else if(c === 'auth/operation-not-allowed'){
+      mostrarErrorLogin('El acceso con correo y contraseña no está activado en Firebase.');
+    }else{
+      mostrarErrorLogin('No se pudo iniciar sesión' + (c ? ' (' + c + ')' : '') + '.');
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = 'Entrar';
+  }
+});
+
+let salirTimer = null;
+$('logoutBtn').addEventListener('click', ()=>{
+  const chip = $('logoutBtn');
+  if(chip.classList.contains('confirm')){
+    clearTimeout(salirTimer);
+    auth.signOut().finally(()=> location.reload());
+    return;
+  }
+  chip.classList.add('confirm');
+  $('userRoleLabel').textContent = '¿Salir?';
+  salirTimer = setTimeout(()=>{ chip.classList.remove('confirm'); aplicarRol(); }, 3000);
+});
+
+auth.onAuthStateChanged(async (user)=>{
+  if(user){
+    const email = (user.email || '').toLowerCase();
+    if(email !== EMAIL_ADMIN && email !== EMAIL_OPERARIO){
+      mostrarErrorLogin('Este usuario no tiene acceso a la aplicación.');
+      auth.signOut();
+      return;
+    }
+    rolActual = email === EMAIL_ADMIN ? 'admin' : 'operario';
+    emailActual = email;
+    aplicarRol();
+    $('loginScreen').hidden = true;
+    if(!appIniciada){
+      appIniciada = true;
+      $('loadingVeil').style.display = '';
+      await init();
+    }
+  }else{
+    rolActual = null;
+    appIniciada = false;
+    $('logoutBtn').hidden = true;
+    $('loadingVeil').style.display = 'none';
+    $('loginScreen').hidden = false;
+  }
+});
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
