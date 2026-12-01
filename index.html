@@ -260,7 +260,49 @@
   .login-card .btn[disabled]{opacity:.65;cursor:default;}
 
   /* ---------- Rol operario: solo crear y consultar ---------- */
-  .rol-operario .tab[data-tab="ajustes"]{display:none;}
+  .rol-operario .tab[data-tab="ajustes"],.rol-operario .tab[data-tab="baremo"]{display:none;}
+
+  /* ---------- Select ---------- */
+  select{width:100%;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;
+    padding:11px 34px 11px 12px;font-family:var(--font-body);font-size:14.5px;color:var(--ink);
+    -webkit-appearance:none;appearance:none;cursor:pointer;transition:border-color .15s, box-shadow .15s;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235B6B82' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat:no-repeat;background-position:right 13px center;}
+  select:focus{outline:none;border-color:var(--signal);box-shadow:0 0 0 3px var(--signal-soft);}
+  .field-hint{font-size:11.5px;color:var(--text-muted);margin-top:5px;min-height:15px;line-height:1.4;}
+  .field-hint b{color:var(--steel);font-weight:600;}
+
+  /* ---------- Baremo ---------- */
+  .bar-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin-bottom:10px;}
+  .bar-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;}
+  .bar-name{font-family:var(--font-display);font-weight:700;font-size:14.5px;color:var(--ink);}
+  .bar-count{font-size:11.5px;color:var(--text-muted);white-space:nowrap;}
+  .bar-row{display:grid;grid-template-columns:54px 38px 1fr 1.3fr 52px;gap:6px;align-items:center;
+    font-size:12.5px;padding:8px 0;border-top:1px solid var(--line);color:var(--steel);}
+  .bar-row.bar-head{border-top:none;padding:0 0 6px;font-size:9.5px;font-weight:700;letter-spacing:.8px;
+    text-transform:uppercase;color:var(--text-muted);}
+  .bar-row .media{font-family:var(--font-mono);font-weight:700;color:var(--ink);}
+  .bar-row.pocas .media{color:var(--text-muted);font-weight:500;}
+  .bar-row.pocas{opacity:.85;}
+  .bar-det summary,.cfg summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--steel);margin-top:10px;
+    list-style:none;display:flex;align-items:center;gap:6px;}
+  .bar-det summary::-webkit-details-marker,.cfg summary::-webkit-details-marker{display:none;}
+  .bar-det summary::before,.cfg summary::before{content:'▸';font-size:10px;transition:transform .15s;}
+  .bar-det[open] summary::before,.cfg[open] summary::before{transform:rotate(90deg);}
+  .bar-job{font-size:12px;color:var(--steel);padding:8px 0;border-top:1px dashed var(--line);line-height:1.4;}
+  .bar-job:first-of-type{margin-top:8px;}
+  .bar-job .meta{font-size:11px;color:var(--text-muted);margin-top:2px;}
+  .bar-nota{font-size:11.5px;color:var(--text-muted);line-height:1.55;margin:6px 0 16px;}
+  .cfg{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 15px 15px;margin-top:16px;}
+  .cfg summary{margin-top:0;font-size:13px;color:var(--ink);font-family:var(--font-display);font-weight:700;}
+  .cfg-item{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;}
+  .cfg-row{display:flex;gap:6px;margin-bottom:8px;}
+  .cfg-row input{flex:1;min-width:0;font-weight:600;}
+  .cfg-btn{flex-shrink:0;width:34px;border:1.5px solid var(--line);background:var(--surface);border-radius:9px;
+    color:var(--steel);font-size:13px;cursor:pointer;}
+  .cfg-btn.del{color:var(--red);border-color:var(--red-soft);background:var(--red-soft);}
+  .cfg-item textarea{min-height:58px;font-size:13px;}
+  .cfg .btn-row{margin-top:14px;}
 </style>
 </head>
 <body>
@@ -348,6 +390,12 @@
           <label for="f-actividad">Actividad realizada</label>
           <textarea id="f-actividad" placeholder="Describe el trabajo realizado…"></textarea>
           <div class="err-msg" id="err-actividad">Describe la actividad realizada.</div>
+        </div>
+
+        <div class="field">
+          <label for="f-tipoTarea">Tipo de tarea</label>
+          <select id="f-tipoTarea"></select>
+          <div class="field-hint" id="tipoTareaHint"></div>
         </div>
 
         <div class="field">
@@ -453,6 +501,40 @@
       <div id="historialList"></div>
     </section>
 
+    <!-- ===================== BAREMO (solo administrador) ===================== -->
+    <section class="screen" id="screen-baremo">
+      <div class="screen-head">
+        <div>
+          <div class="screen-title">Baremo de tiempos</div>
+          <div class="screen-desc" id="baremoDesc">Tiempo medio por tarea y número de personas</div>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+        <input type="text" id="baremoBuscar" placeholder="Buscar tarea…">
+      </div>
+
+      <div id="baremoLista"></div>
+      <div class="bar-nota" id="baremoNota"></div>
+
+      <button type="button" class="btn btn-primary" id="baremoExportBtn" style="margin-top:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+        Exportar baremo a Excel
+      </button>
+
+      <details class="cfg" id="cfgTareas">
+        <summary>Configurar tareas y palabras clave</summary>
+        <p class="settings-help" style="margin-top:10px;">Cada trabajo se asigna a la <b>primera tarea de la lista</b> cuyas palabras clave aparezcan en su descripción, así que el orden importa (pon arriba las más específicas). Si cambias el nombre de una tarea, los partes que ya se marcaron a mano con el nombre antiguo aparecerán como una tarea aparte.</p>
+        <div id="cfgLista"></div>
+        <button type="button" class="btn btn-secondary" id="cfgAdd" style="margin-top:12px;">+ Añadir tarea</button>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" id="cfgReset">Restaurar por defecto</button>
+          <button type="button" class="btn btn-primary" id="cfgSave">Guardar tareas</button>
+        </div>
+      </details>
+    </section>
+
     <!-- ===================== AJUSTES ===================== -->
     <section class="screen" id="screen-ajustes">
       <div class="screen-head">
@@ -529,6 +611,10 @@
     <button class="tab" data-tab="historial">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
       Anteriores
+    </button>
+    <button class="tab" data-tab="baremo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      Baremo
     </button>
     <button class="tab" data-tab="ajustes">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -621,7 +707,11 @@ async function loadAll(){
     if(snap.exists){
       settings = Object.assign(settings, snap.data());
       renderOperarioChips();
-      if(document.querySelector('.tab.active')?.dataset.tab === 'ajustes') renderAjustes();
+      renderTipoTareaOptions();
+      actualizarHintTarea();
+      const tabActiva = document.querySelector('.tab.active')?.dataset.tab;
+      if(tabActiva === 'ajustes') renderAjustes();
+      if(tabActiva === 'baremo') renderBaremo();
     }
   }, ()=>{ /* sin permisos o sin conexión: se mantienen los ajustes actuales */ });
 
@@ -636,6 +726,7 @@ async function loadAll(){
         const activeTab = document.querySelector('.tab.active')?.dataset.tab;
         if(activeTab === 'historial') renderHistorial();
         if(activeTab === 'ajustes') renderAjustes();
+        if(activeTab === 'baremo') renderBaremo();
       }
     }, (err)=>{
       if(!firestoreListo){ firestoreListo = true; resolve(); }
@@ -665,6 +756,331 @@ async function persistSettings(){
   try{ await configDoc.set(settings); }
   catch(e){ showToast('No se pudo guardar la configuración.'); }
 }
+
+/* ---------------- Baremo de tiempos ---------------- */
+const TAREAS_POR_DEFECTO = [
+  { nombre: 'Cambio de filtros', palabras: ['cambio de filtro', 'cambiar filtro'] },
+  { nombre: 'Turbinas (limpieza, reparación, cambio)', palabras: ['turbina', 'taper', 'polea'] },
+  { nombre: 'Inspección OCA y compresor', palabras: ['oca', 'contraincendios', 'extintores', 'compresor'] },
+  { nombre: 'Iluminación (focos y fluorescentes)', palabras: ['foco', 'fluorescente', 'bombilla', 'luminoso'] },
+  { nombre: 'Montaje de cabina o box', palabras: ['montando la cabina', 'montaje de cabina', 'montar cabina', 'montando el box', 'montaje del box', 'montar box', 'vena de aire', 'colocar vena', 'cerrando la parte trasera', 'enmarcillando', 'descargando la cabina', 'preparando material para el box', 'colgando cuadro'] },
+  { nombre: 'Desmontaje y limpieza de cabina', palabras: ['desmontaje de la parte trasera', 'desmontaje de cabina', 'desmontar cabina', 'picando', 'recogiendo rejillas', 'limpiar suelo'] },
+  { nombre: 'Puesta en marcha de cabina', palabras: ['arrancar la cabina', 'arrancando la cabina', 'puesta en marcha', 'ajustar tiempos'] },
+  { nombre: 'Bombas, tuberías y equipos', palabras: ['bomba', 'valvula', 'tuberia', 'enchufe', 'extractor'] },
+  { nombre: 'Traslados y recogidas', palabras: ['ir a la tienda', 'llevar', 'cargar elevadora', 'recoger', 'recogida'] },
+];
+
+function getCatalogo(){
+  return (settings.tareas && settings.tareas.length) ? settings.tareas : TAREAS_POR_DEFECTO;
+}
+function normTxt(s){
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+}
+function escRegex(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+// Devuelve el nombre de la primera tarea cuyas palabras clave aparecen (al inicio de una palabra) en el texto
+function detectarTarea(texto, catalogo){
+  const t = normTxt(texto);
+  if(!t) return '';
+  for(const c of catalogo){
+    for(const kw of (c.palabras || [])){
+      const k = normTxt(kw);
+      if(k && new RegExp('(^|[^a-z0-9])' + escRegex(k)).test(t)) return c.nombre;
+    }
+  }
+  return '';
+}
+function tareaDeParte(p){
+  return p.tipoTarea || detectarTarea(p.actividad, getCatalogo());
+}
+function numPersonas(p){
+  return Math.max(1, String(p.operario || '').split(',').map(s => s.trim()).filter(Boolean).length);
+}
+function mediaDe(a){ return a.reduce((s, x) => s + x, 0) / a.length; }
+function medianaDe(a){
+  const s = [...a].sort((x, y) => x - y), m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function fmtNum(x, dec){
+  return Number(x).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: dec === undefined ? 2 : dec });
+}
+
+// Un "trabajo" = mismo Nº de parte y misma actividad (suma las horas de todos sus días)
+function calcularBaremo(lista, catalogo){
+  const mapa = new Map();
+  let sinHoras = 0;
+  for(const p of lista){
+    const horas = Number(p.totalHorasDecimal) || 0;
+    if(horas <= 0){ sinHoras++; continue; }
+    const primera = String(p.actividad || '').split('\n')[0];
+    const base = normTxt(primera).replace(/\(.*?\)/g, '').replace(/[.\s]+$/, '').trim();
+    const clave = (p.numero || '') + '|' + base;
+    let t = mapa.get(clave);
+    if(!t){
+      t = { numero: p.numero || '', empresa: p.empresa || '', actividad: primera.trim(), texto: p.actividad || '',
+            horas: 0, horasPersona: 0, dias: new Set(), tipo: '' };
+      mapa.set(clave, t);
+    }
+    t.horas += horas;
+    t.horasPersona += horas * numPersonas(p);
+    t.dias.add(p.fechaReal || p.id);
+    if(p.tipoTarea && !t.tipo) t.tipo = p.tipoTarea;
+  }
+  const trabajos = [...mapa.values()];
+  for(const t of trabajos){
+    t.personas = Math.max(1, Math.round(t.horasPersona / t.horas));
+    t.tarea = t.tipo || detectarTarea(t.texto, catalogo) || 'Sin clasificar';
+    t.fechas = [...t.dias].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  }
+  const porTarea = new Map();
+  for(const t of trabajos){
+    if(!porTarea.has(t.tarea)) porTarea.set(t.tarea, []);
+    porTarea.get(t.tarea).push(t);
+  }
+  const orden = catalogo.map(c => c.nombre);
+  const posicion = (n) => n === 'Sin clasificar' ? 10000 : (orden.indexOf(n) >= 0 ? orden.indexOf(n) : 5000);
+  const grupos = [...porTarea.entries()].map(([tarea, jobs]) => {
+    const porPers = new Map();
+    for(const j of jobs){
+      if(!porPers.has(j.personas)) porPers.set(j.personas, []);
+      porPers.get(j.personas).push(j);
+    }
+    const filas = [...porPers.entries()].sort((a, b) => a[0] - b[0]).map(([personas, js]) => {
+      const hs = js.map(j => j.horas);
+      return { personas, n: js.length, media: mediaDe(hs), mediana: medianaDe(hs), min: Math.min(...hs), max: Math.max(...hs),
+               horasPersona: mediaDe(js.map(j => j.horasPersona)) };
+    });
+    return { tarea, n: jobs.length, filas, trabajos: [...jobs].sort((a, b) => b.horas - a.horas) };
+  }).sort((a, b) => posicion(a.tarea) - posicion(b.tarea) || a.tarea.localeCompare(b.tarea, 'es'));
+  return { grupos, trabajos, sinHoras };
+}
+
+/* --- Selector de tipo de tarea en el formulario --- */
+function renderTipoTareaOptions(valor){
+  const sel = $('f-tipoTarea');
+  if(!sel) return;
+  const actual = valor !== undefined ? valor : sel.value;
+  sel.innerHTML = '';
+  const nombres = getCatalogo().map(c => c.nombre);
+  const add = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.appendChild(o); };
+  add('', 'Detectar automáticamente');
+  nombres.forEach(n => add(n, n));
+  if(actual && !nombres.includes(actual)) add(actual, actual);
+  sel.value = actual || '';
+}
+function actualizarHintTarea(){
+  const hint = $('tipoTareaHint');
+  if(!hint) return;
+  const elegida = $('f-tipoTarea').value;
+  const texto = $('f-actividad').value.trim();
+  if(elegida){ hint.innerHTML = 'Tarea elegida: <b>' + escapeHtml(elegida) + '</b>'; return; }
+  const det = detectarTarea(texto, getCatalogo());
+  if(det) hint.innerHTML = 'Detectada automáticamente: <b>' + escapeHtml(det) + '</b>';
+  else if(texto.length >= 4) hint.textContent = 'No se ha podido clasificar. Si quieres, elige la tarea en la lista.';
+  else hint.textContent = '';
+}
+$('f-actividad').addEventListener('input', actualizarHintTarea);
+$('f-tipoTarea').addEventListener('change', actualizarHintTarea);
+
+/* --- Pantalla del baremo --- */
+function renderBaremo(){
+  const res = calcularBaremo(partes, getCatalogo());
+  const q = normTxt($('baremoBuscar').value);
+  const lista = $('baremoLista');
+  lista.innerHTML = '';
+  $('baremoDesc').textContent = res.trabajos.length
+    ? res.trabajos.length + (res.trabajos.length === 1 ? ' trabajo analizado' : ' trabajos analizados') + ' a partir de ' + partes.length + ' partes'
+    : 'Tiempo medio por tarea y número de personas';
+
+  const grupos = res.grupos.filter(g => !q || normTxt(g.tarea).includes(q));
+  if(!grupos.length){
+    lista.innerHTML = '<div class="empty-state"><div class="t1">' + (res.trabajos.length ? 'Sin resultados' : 'Todavía no hay datos') +
+      '</div><div class="t2">' + (res.trabajos.length ? 'Prueba con otra búsqueda.' : 'El baremo se calcula con los partes que tengan horas registradas.') + '</div></div>';
+  }
+  for(const g of grupos){
+    const card = document.createElement('div');
+    card.className = 'bar-card';
+    let filas = '';
+    if(g.tarea !== 'Sin clasificar'){
+      filas = '<div class="bar-row bar-head"><span>Pers.</span><span>Trab.</span><span>Media</span><span>Mín – Máx</span><span>H-pers.</span></div>' +
+        g.filas.map(f => '<div class="bar-row' + (f.n < 3 ? ' pocas' : '') + '"><span>' + f.personas + '</span><span>' + f.n +
+          '</span><span class="media">' + fmtNum(f.media) + ' h</span><span>' + fmtNum(f.min) + ' – ' + fmtNum(f.max) +
+          '</span><span>' + fmtNum(f.horasPersona, 1) + '</span></div>').join('');
+    }
+    const trabajos = g.trabajos.map(t => '<div class="bar-job">' + escapeHtml(t.actividad) +
+      '<div class="meta">Nº ' + escapeHtml(t.numero) + ' · ' + escapeHtml(t.empresa) + ' · ' + t.personas + (t.personas === 1 ? ' persona' : ' personas') +
+      ' · ' + fmtNum(t.horas) + ' h · ' + t.dias.size + (t.dias.size === 1 ? ' día' : ' días') + '</div></div>').join('');
+    card.innerHTML = '<div class="bar-top"><div class="bar-name">' + escapeHtml(g.tarea) + '</div><div class="bar-count">' +
+      g.n + (g.n === 1 ? ' trabajo' : ' trabajos') + '</div></div>' + filas +
+      '<details class="bar-det"' + (g.tarea === 'Sin clasificar' ? ' open' : '') + '><summary>' +
+      (g.tarea === 'Sin clasificar' ? 'Trabajos sin clasificar' : 'Ver los ' + g.n + (g.n === 1 ? ' trabajo' : ' trabajos')) + '</summary>' + trabajos + '</details>';
+    lista.appendChild(card);
+  }
+  let nota = 'Cada trabajo suma las horas de todos los días del mismo Nº de parte y actividad. «Personas» es el número medio de operarios que intervinieron. H-pers. = horas de trabajo sumando a todas las personas. Las filas en gris tienen menos de 3 trabajos: son orientativas.';
+  if(res.sinHoras) nota += ' ' + res.sinHoras + (res.sinHoras === 1 ? ' parte no se cuenta' : ' partes no se cuentan') + ' por no tener horas.';
+  $('baremoNota').textContent = nota;
+}
+$('baremoBuscar').addEventListener('input', renderBaremo);
+
+/* --- Configuración de tareas (administrador) --- */
+let cfgEdit = null;
+function copiarCatalogo(c){ return c.map(x => ({ nombre: x.nombre, palabras: [...(x.palabras || [])] })); }
+function renderCfgTareas(){
+  if(!cfgEdit) cfgEdit = copiarCatalogo(getCatalogo());
+  const cont = $('cfgLista');
+  cont.innerHTML = '';
+  const mover = (i, d) => {
+    const j = i + d;
+    if(j < 0 || j >= cfgEdit.length) return;
+    [cfgEdit[i], cfgEdit[j]] = [cfgEdit[j], cfgEdit[i]];
+    renderCfgTareas();
+  };
+  cfgEdit.forEach((c, i) => {
+    const item = document.createElement('div');
+    item.className = 'cfg-item';
+    const fila = document.createElement('div');
+    fila.className = 'cfg-row';
+    const nombre = document.createElement('input');
+    nombre.type = 'text'; nombre.value = c.nombre; nombre.placeholder = 'Nombre de la tarea';
+    nombre.addEventListener('input', () => { cfgEdit[i].nombre = nombre.value; });
+    const boton = (txt, title, fn, extra) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cfg-btn' + (extra ? ' ' + extra : ''); b.textContent = txt; b.title = title;
+      b.addEventListener('click', fn);
+      return b;
+    };
+    fila.appendChild(nombre);
+    fila.appendChild(boton('↑', 'Subir', () => mover(i, -1)));
+    fila.appendChild(boton('↓', 'Bajar', () => mover(i, 1)));
+    fila.appendChild(boton('✕', 'Eliminar', () => { cfgEdit.splice(i, 1); renderCfgTareas(); }, 'del'));
+    const area = document.createElement('textarea');
+    area.value = (c.palabras || []).join(', ');
+    area.placeholder = 'Palabras clave separadas por comas';
+    area.addEventListener('input', () => { cfgEdit[i].palabras = area.value.split(',').map(s => s.trim()).filter(Boolean); });
+    item.appendChild(fila);
+    item.appendChild(area);
+    cont.appendChild(item);
+  });
+}
+async function guardarTareas(){
+  const limpio = [];
+  const vistos = new Set();
+  for(const c of cfgEdit || []){
+    const nombre = (c.nombre || '').trim();
+    if(!nombre) continue;
+    const k = normTxt(nombre);
+    if(vistos.has(k)){ showToast('Hay dos tareas con el mismo nombre: ' + nombre); return; }
+    vistos.add(k);
+    limpio.push({ nombre, palabras: (c.palabras || []).map(s => s.trim()).filter(Boolean) });
+  }
+  if(!limpio.length){ showToast('Añade al menos una tarea.'); return; }
+  settings.tareas = limpio;
+  cfgEdit = null;
+  await persistSettings();
+  renderTipoTareaOptions();
+  actualizarHintTarea();
+  renderBaremo();
+  renderCfgTareas();
+  showToast('Tareas guardadas');
+}
+$('cfgTareas').addEventListener('toggle', () => { if($('cfgTareas').open) renderCfgTareas(); });
+$('cfgAdd').addEventListener('click', () => { if(!cfgEdit) cfgEdit = copiarCatalogo(getCatalogo()); cfgEdit.push({ nombre: '', palabras: [] }); renderCfgTareas(); });
+$('cfgReset').addEventListener('click', () => { cfgEdit = copiarCatalogo(TAREAS_POR_DEFECTO); renderCfgTareas(); showToast('Tareas por defecto cargadas. Pulsa "Guardar tareas" para aplicarlas.'); });
+$('cfgSave').addEventListener('click', guardarTareas);
+
+/* --- Exportar el baremo a Excel --- */
+async function construirBaremoWorkbook(){
+  const res = calcularBaremo(partes, getCatalogo());
+  const wb = new ExcelJS.Workbook();
+  const NAVY = 'FF16243C', LINEA = 'FFE3E6EB', BANDA = 'FFF4F5F7';
+  const FUENTE = { name: 'Century Gothic', size: 10 };
+  const estilarCabecera = (fila) => {
+    fila.height = 22;
+    fila.eachCell(c => {
+      c.font = { name: 'Century Gothic', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    });
+  };
+  const estilarFila = (fila, i) => {
+    fila.eachCell({ includeEmpty: true }, (c) => {
+      c.font = FUENTE;
+      c.alignment = { vertical: 'middle', wrapText: false };
+      c.border = { left: { style: 'thin', color: { argb: LINEA } } };
+      if(i % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BANDA } };
+    });
+  };
+  const hoy = new Date();
+  const hoyTxt = String(hoy.getDate()).padStart(2, '0') + '/' + String(hoy.getMonth() + 1).padStart(2, '0') + '/' + hoy.getFullYear();
+
+  // Hoja 1: resumen del baremo
+  const ws = wb.addWorksheet('BAREMO', { views: [{ showGridLines: false }] });
+  const cab = ['Tarea', 'Personas', 'Nº de trabajos', 'Media (h)', 'Mediana (h)', 'Mín (h)', 'Máx (h)', 'Horas-persona (media)'];
+  ws.mergeCells(1, 1, 1, cab.length);
+  const titulo = ws.getCell(1, 1);
+  titulo.value = 'BAREMO DE TIEMPOS';
+  titulo.font = { name: 'Century Gothic', size: 14, bold: true, color: { argb: NAVY } };
+  titulo.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 28;
+  ws.mergeCells(2, 1, 2, cab.length);
+  const sub = ws.getCell(2, 1);
+  sub.value = 'Generado el ' + hoyTxt + ' · Cada trabajo suma las horas de todos los días del mismo Nº de parte y actividad · Menos de 3 trabajos = orientativo';
+  sub.font = { name: 'Century Gothic', size: 9, italic: true, color: { argb: 'FF5B6B82' } };
+  sub.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.addRow(cab);
+  estilarCabecera(ws.getRow(3));
+  let i = 0;
+  for(const g of res.grupos){
+    if(g.tarea === 'Sin clasificar') continue;
+    for(const f of g.filas){
+      const fila = ws.addRow([g.tarea, f.personas, f.n, Math.round(f.media * 100) / 100, Math.round(f.mediana * 100) / 100,
+        Math.round(f.min * 100) / 100, Math.round(f.max * 100) / 100, Math.round(f.horasPersona * 100) / 100]);
+      estilarFila(fila, i++);
+      [4, 5, 6, 7, 8].forEach(c => { fila.getCell(c).numFmt = '0.00'; });
+      [2, 3].forEach(c => { fila.getCell(c).alignment = { horizontal: 'center', vertical: 'middle' }; });
+    }
+  }
+  ws.columns = [{ width: 42 }, { width: 10 }, { width: 12 }, { width: 11 }, { width: 12 }, { width: 10 }, { width: 10 }, { width: 16 }];
+
+  // Hoja 2: trabajos que componen el baremo (para poder revisar de dónde sale cada cifra)
+  const wd = wb.addWorksheet('TRABAJOS', { views: [{ showGridLines: false }] });
+  const cab2 = ['Tarea', 'Nº Parte', 'Empresa/cliente', 'Actividad', 'Personas', 'Horas totales', 'Días', 'Primer día', 'Último día'];
+  wd.addRow(cab2);
+  estilarCabecera(wd.getRow(1));
+  let k = 0;
+  for(const g of res.grupos){
+    for(const t of g.trabajos){
+      const fila = wd.addRow([g.tarea, t.numero, t.empresa, t.actividad, t.personas, Math.round(t.horas * 100) / 100, t.dias.size,
+        parseISODateLocal(t.fechas[0]) || '', parseISODateLocal(t.fechas[t.fechas.length - 1]) || '']);
+      estilarFila(fila, k++);
+      fila.getCell(6).numFmt = '0.00';
+      fila.getCell(8).numFmt = 'dd/mm/yyyy';
+      fila.getCell(9).numFmt = 'dd/mm/yyyy';
+    }
+  }
+  wd.columns = [{ width: 38 }, { width: 10 }, { width: 26 }, { width: 56 }, { width: 10 }, { width: 13 }, { width: 8 }, { width: 12 }, { width: 12 }];
+  return wb;
+}
+async function exportarBaremo(){
+  if(!partes.length){ showToast('Todavía no hay partes con los que calcular el baremo'); return; }
+  try{
+    const wb = await construirBaremoWorkbook();
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'GLOBALMOVIL_Baremo_de_tiempos_' + todayISO() + '.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Baremo exportado');
+  }catch(e){
+    showToast('No se pudo generar el Excel. Inténtalo de nuevo.');
+  }
+}
+$('baremoExportBtn').addEventListener('click', exportarBaremo);
 
 /* ---------------- Canvas de firma ---------------- */
 let firmaHayTrazos = false;
@@ -749,12 +1165,13 @@ document.querySelectorAll('.tab').forEach(btn=>{
   btn.addEventListener('click', ()=> switchTab(btn.dataset.tab));
 });
 function switchTab(name){
-  if(name === 'ajustes' && !esAdmin()) return;
+  if((name === 'ajustes' || name === 'baremo') && !esAdmin()) return;
   document.querySelectorAll('.tab').forEach(b=> b.classList.toggle('active', b.dataset.tab===name));
   document.querySelectorAll('.screen').forEach(s=> s.classList.remove('active'));
   $('screen-'+name).classList.add('active');
   if(name==='historial') renderHistorial();
   if(name==='ajustes') renderAjustes();
+  if(name==='baremo') renderBaremo();
 }
 
 /* ---------------- Chips: Estado ---------------- */
@@ -951,6 +1368,7 @@ $('parteForm').addEventListener('submit', async (e)=>{
 
   const creador = editingId ? ((original && original.creadoPor) || '') : emailActual;
   if(creador) data.creadoPor = creador;
+  if($('f-tipoTarea').value) data.tipoTarea = $('f-tipoTarea').value;
 
   const wasEditing = !!editingId;
   showToast(wasEditing ? 'Parte actualizado' : 'Parte guardado correctamente');
@@ -964,6 +1382,8 @@ $('cancelEditBtn').addEventListener('click', ()=> resetForm());
 function resetForm(){
   editingId = null;
   $('parteForm').reset();
+  renderTipoTareaOptions('');
+  actualizarHintTarea();
   $('f-fechaReal').value = todayISO();
   $('f-facturada').checked = false;
   $('f-responsable').value = '';
@@ -991,6 +1411,8 @@ function editParte(id){
   $('f-fechaReal').value = p.fechaReal || '';
   $('f-empresa').value = p.empresa || '';
   $('f-actividad').value = p.actividad || '';
+  renderTipoTareaOptions(p.tipoTarea || '');
+  actualizarHintTarea();
   selectedEstado = p.estado;
   selectedOperarios = new Set((p.operario||'').split(',').map(s=>s.trim()).filter(Boolean));
   $('f-horaInicio').value = p.horaInicio || '';
@@ -1082,6 +1504,7 @@ function renderHistorial(){
         <div class="d-row"><div class="d-label">Fecha aviso</div>${formatFechaShow(p.avisoFecha) || '—'}</div>
         <div class="d-row"><div class="d-label">Horario</div>${p.horaInicio || '—'} – ${p.horaFin || '—'}</div>
         <div class="d-row"><div class="d-label">Facturada</div>${p.facturada ? 'Sí' : 'No'}</div>
+        ${tareaDeParte(p) ? `<div class="d-row"><div class="d-label">Tarea</div>${escapeHtml(tareaDeParte(p))}</div>` : ''}
         ${p.notas ? `<div class="d-row"><div class="d-label">Notas</div>${escapeHtml(p.notas)}</div>` : ''}
         ${p.responsable ? `<div class="d-row"><div class="d-label">Responsable</div>${escapeHtml(p.responsable)}${p.dni ? ' · ' + escapeHtml(p.dni) : ''}</div>` : ''}
         ${p.firma ? `<div class="d-row"><div class="d-label">Firma</div><img src="${p.firma}" style="max-width:100%;border-radius:6px;border:1px solid var(--line);margin-top:4px;background:#fff;" alt="Firma"></div>` : ''}
@@ -1235,13 +1658,11 @@ async function buildWorkbook(){
     row.getCell(3).numFmt = 'dd/mm/yyyy';
     row.getCell(8).numFmt = 'hh:mm AM/PM';
     row.getCell(9).numFmt = 'hh:mm AM/PM';
-    if (p.horaInicio && p.horaFin) {
-      row.getCell(10).value = { formula: `J${rowIndex}-I${rowIndex}` };
-      row.getCell(10).numFmt = '[h]:mm';
-    } else {
-      row.getCell(10).value = 0;
-      row.getCell(10).numFmt = '[h]:mm';
-    }
+    // Total Horas = Hora Fin (col. I) - Hora Inicio (col. H); si no hay horario (p. ej. "todo el día"), las horas ya calculadas
+    const totalDias = (Number(p.totalHorasDecimal) || 0) / 24;
+    const tieneHorario = p.horaInicio && p.horaFin && timeToMinutes(p.horaFin) > timeToMinutes(p.horaInicio);
+    row.getCell(10).value = tieneHorario ? { formula: `I${rowIndex}-H${rowIndex}`, result: totalDias } : totalDias;
+    row.getCell(10).numFmt = '[h]:mm';
     row.eachCell((c, colNumber) => {
       if (!c.font) c.font = { name: 'Century Gothic', size: 10 };
       c.alignment = { ...c.alignment, vertical: 'middle', wrapText: colNumber === 5 };
