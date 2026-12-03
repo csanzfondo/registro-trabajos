@@ -307,6 +307,12 @@
 
   /* ---------- Novedades v2: paradas, materiales, ubicación, envío, productividad ---------- */
   .rol-operario #fieldFacturada{display:none;}
+  .rol-operario #fieldUbicacion{display:none;}
+  .tarea-row{margin-bottom:9px;}
+  .tarea-top{display:flex;gap:8px;}
+  .tarea-top select{flex:1;min-width:0;}
+  .tarea-tiempo{margin-top:8px;}
+  .tarea-row label{font-size:9.5px;margin-bottom:5px;}
   .rol-operario .tab[data-tab="equipo"]{display:none;}
   .firma-aviso{display:none;font-size:11.5px;color:var(--text-muted);margin-top:6px;line-height:1.4;}
   .rol-operario .firma-aviso{display:block;}
@@ -474,10 +480,10 @@
         </div>
 
         <div class="field">
-          <label for="f-tipoTarea">Tipo de tarea</label>
-          <select id="f-tipoTarea"></select>
-          <input type="text" id="f-tipoOtros" maxlength="120" placeholder="Escribe aquí la tarea que se va a realizar" style="margin-top:8px;" hidden>
-          <div class="err-msg" id="err-tipoOtros">Escribe cuál es la tarea.</div>
+          <label>Tipo de tarea</label>
+          <div id="tareasList"></div>
+          <button type="button" class="btn btn-secondary" id="addTareaBtn" style="margin-top:0;">+ Añadir otra tarea del mismo día</button>
+          <div class="err-msg" id="err-tipoOtros">Escribe cuál es la tarea en las marcadas en rojo.</div>
           <div class="field-hint" id="tipoTareaHint"></div>
         </div>
 
@@ -549,7 +555,7 @@
           <textarea id="f-notas" placeholder="Observaciones, incidencias…"></textarea>
         </div>
 
-        <div class="field">
+        <div class="field" id="fieldUbicacion">
           <label>Ubicación del dispositivo</label>
           <div class="loc-box" id="locBox">
             <div class="loc-text" id="locText">Sin ubicación</div>
@@ -817,6 +823,8 @@ let confirmingDeleteId = null;
 let paradas = [];
 let materiales = [];
 let ubicacion = null;
+let ubicaciones = {};          // id de parte -> coordenadas (solo se carga para el administrador)
+let migracionHecha = false;
 let activeMaterial = '';
 let pendientes = new Set();   // partes guardados en este móvil que aún no han llegado a la base de datos
 const DOMINIO_USUARIOS = '@registro-partes.app';
@@ -827,6 +835,7 @@ let emailActual = '';
 let appIniciada = false;
 function esAdmin(){ return rolActual === 'admin'; }
 // El administrador edita todo; el operario, solo los partes creados desde la cuenta de operario
+function ubicDe(p){ return esAdmin() ? (ubicaciones[p.id] || p.ubicacion || null) : null; }
 function puedeEditar(p){ return esAdmin() || (rolActual === 'operario' && !!p && !p.firma && !!p.creadoPor && p.creadoPor === emailActual); }
 
 const $ = (id) => document.getElementById(id);
@@ -856,6 +865,7 @@ const auth = firebase.auth();
 try{ db.enablePersistence({ synchronizeTabs: true }); }catch(e){ /* sin caché offline si no está disponible, no es crítico */ }
 
 const partesCol = db.collection('partes');
+const ubicCol = db.collection('ubicaciones');   // coordenadas: solo las lee el administrador
 const configDoc = db.collection('config').doc('settings');
 const seededDoc = db.collection('config').doc('seeded');
 
@@ -881,6 +891,15 @@ async function loadAll(){
     }
   }catch(e){ /* si falla el sembrado por falta de conexión, se reintentará en la próxima carga */ }
 
+  if(esAdmin()){
+    ubicCol.onSnapshot((snap)=>{
+      ubicaciones = {};
+      snap.docs.forEach(d => { ubicaciones[d.id] = d.data(); });
+      const tab = document.querySelector('.tab.active')?.dataset.tab;
+      if(tab === 'historial' && appIniciada) renderHistorial();
+    }, ()=>{ /* sin permisos o sin conexión */ });
+  }
+
   configDoc.onSnapshot((snap)=>{
     if(snap.exists){
       settings = Object.assign(settings, snap.data());
@@ -899,6 +918,19 @@ async function loadAll(){
       partes = snapshot.docs.map(d=> d.data());
       pendientes = new Set(snapshot.docs.filter(d=> d.metadata && d.metadata.hasPendingWrites).map(d=> d.id));
       actualizarEstadoRed(true);
+      if(esAdmin() && !migracionHecha){
+        // partes antiguos con la ubicación dentro del propio parte: se pasa a la colección privada
+        migracionHecha = true;
+        const viejos = partes.filter(p => p.ubicacion && p.id);
+        for(let k = 0; k < viejos.length; k += 200){
+          const b = db.batch();
+          viejos.slice(k, k + 200).forEach(p => {
+            b.set(ubicCol.doc(p.id), p.ubicacion);
+            b.update(partesCol.doc(p.id), { ubicacion: firebase.firestore.FieldValue.delete() });
+          });
+          b.commit().catch(()=>{});
+        }
+      }
       if(!firestoreListo){
         firestoreListo = true;
         resolve();
@@ -918,7 +950,8 @@ async function loadAll(){
   });
 }
 
-async function guardarParteEnNube(data){
+async function guardarParteEnNube(data, ubic){
+  if(ubic) ubicCol.doc(data.id).set(ubic).catch(()=>{ /* la ubicación es opcional: el parte se guarda igualmente */ });
   try{ await partesCol.doc(data.id).set(data); }
   catch(e){ showToast('No se pudo guardar en la base de datos compartida.'); }
 }
@@ -974,7 +1007,13 @@ function detectarTarea(texto, catalogo){
   return '';
 }
 function tareaDeParte(p){
+  if(p.tareas && p.tareas.length > 1) return p.tareas.join(' + ');
   return p.tipoTarea || detectarTarea(p.actividad, getCatalogo());
+}
+// Con varias tareas, añade el horario de cada una (para el PDF y el Excel)
+function textoTareas(p){
+  if(p.tareasDet && p.tareasDet.length > 1) return p.tareasDet.map(d => d.n + (d.inicio && d.fin ? ' (' + d.inicio + '–' + d.fin + ')' : '')).join(' + ');
+  return tareaDeParte(p);
 }
 function numPersonas(p){
   return Math.max(1, String(p.operario || '').split(',').map(s => s.trim()).filter(Boolean).length);
@@ -989,25 +1028,40 @@ function fmtNum(x, dec){
 }
 
 // Un "trabajo" = mismo Nº de parte y misma actividad (suma las horas de todos sus días)
+// Reparte las horas de un parte entre sus tareas: según el horario de cada una o, si falta, a partes iguales
+function repartoTareas(p, horas){
+  const det = (p.tareasDet && p.tareasDet.length > 1) ? p.tareasDet
+    : (p.tareas && p.tareas.length > 1) ? p.tareas.map(n => ({ n, min: 0 })) : null;
+  if(!det) return [{ tipo: p.tipoTarea || '', horas, estimado: false }];
+  const todos = det.every(d => (Number(d.min) || 0) > 0);
+  const suma = det.reduce((a, d) => a + (Number(d.min) || 0), 0);
+  return det.map(d => ({ tipo: d.n, horas: horas * (todos ? (Number(d.min) / suma) : 1 / det.length), estimado: !todos }));
+}
 function calcularBaremo(lista, catalogo){
   const mapa = new Map();
-  let sinHoras = 0;
+  let sinHoras = 0, repartoIgual = 0;
   for(const p of lista){
     const horas = Number(p.totalHorasDecimal) || 0;
     if(horas <= 0){ sinHoras++; continue; }
+    const reparto = repartoTareas(p, horas);
+    const multi = reparto.length > 1;
+    if(multi && reparto[0].estimado) repartoIgual++;
     const primera = String(p.actividad || '').split('\n')[0];
     const base = normTxt(primera).replace(/\(.*?\)/g, '').replace(/[.\s]+$/, '').trim();
-    const clave = (p.numero || '') + '|' + base;
-    let t = mapa.get(clave);
-    if(!t){
-      t = { numero: p.numero || '', empresa: p.empresa || '', actividad: primera.trim(), texto: p.actividad || '',
-            horas: 0, horasPersona: 0, dias: new Set(), tipo: '' };
-      mapa.set(clave, t);
+    for(const c of reparto){
+      // con varias tareas, cada una es un trabajo distinto (mismo Nº de parte, pero otra tarea)
+      const clave = (p.numero || '') + '|' + base + (multi ? '|' + normTxt(c.tipo) : '');
+      let t = mapa.get(clave);
+      if(!t){
+        t = { numero: p.numero || '', empresa: p.empresa || '', actividad: multi ? primera.trim() + ' — ' + c.tipo : primera.trim(), texto: p.actividad || '',
+              horas: 0, horasPersona: 0, dias: new Set(), tipo: '' };
+        mapa.set(clave, t);
+      }
+      t.horas += c.horas;
+      t.horasPersona += c.horas * numPersonas(p);
+      t.dias.add(p.fechaReal || p.id);
+      if(c.tipo && !t.tipo) t.tipo = c.tipo;
     }
-    t.horas += horas;
-    t.horasPersona += horas * numPersonas(p);
-    t.dias.add(p.fechaReal || p.id);
-    if(p.tipoTarea && !t.tipo) t.tipo = p.tipoTarea;
   }
   const trabajos = [...mapa.values()];
   for(const t of trabajos){
@@ -1035,62 +1089,135 @@ function calcularBaremo(lista, catalogo){
     });
     return { tarea, n: jobs.length, filas, trabajos: [...jobs].sort((a, b) => b.horas - a.horas) };
   }).sort((a, b) => posicion(a.tarea) - posicion(b.tarea) || a.tarea.localeCompare(b.tarea, 'es'));
-  return { grupos, trabajos, sinHoras };
+  return { grupos, trabajos, sinHoras, repartoIgual };
 }
 
-/* --- Selector de tipo de tarea en el formulario --- */
+/* --- Tareas del parte (una o varias, cada una con su tiempo) --- */
 const TIPO_OTROS = '__otros__';
-function renderTipoTareaOptions(valor){
-  const sel = $('f-tipoTarea');
-  if(!sel) return;
-  const actual = valor !== undefined ? valor : sel.value;
-  sel.innerHTML = '';
+let tareas = [{ sel: '', otro: '', ini: '', fin: '' }];
+function nuevaTarea(){ return { sel: '', otro: '', ini: '', fin: '' }; }
+// Acepta nombres (texto) o detalles { n, inicio, fin }
+function tareasDesdeLista(lista){
   const nombres = getCatalogo().map(c => c.nombre);
-  const add = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.appendChild(o); };
-  add('', 'Detectar automáticamente');
-  nombres.forEach(n => add(n, n));
-  add(TIPO_OTROS, 'Otros… (escribir a mano)');
-  if(actual && actual !== TIPO_OTROS && !nombres.includes(actual)){
-    // tarea escrita a mano en un parte guardado: se muestra como "Otros…" con su texto
-    sel.value = TIPO_OTROS;
-    $('f-tipoOtros').value = actual;
-  }else{
-    sel.value = actual || '';
-  }
-  mostrarTipoOtros();
+  const r = (lista || []).filter(Boolean).map(x => {
+    const n = typeof x === 'string' ? x : x.n;
+    const t = nombres.includes(n) ? { sel: n, otro: '' } : { sel: TIPO_OTROS, otro: n };
+    t.ini = typeof x === 'object' ? (x.inicio || '') : '';
+    t.fin = typeof x === 'object' ? (x.fin || '') : '';
+    return t;
+  });
+  return r.length ? r : [nuevaTarea()];
 }
-function mostrarTipoOtros(){
-  const otros = $('f-tipoTarea').value === TIPO_OTROS;
-  $('f-tipoOtros').hidden = !otros;
-  if(!otros){ $('f-tipoOtros').value = ''; clearFieldError('tipoOtros'); }
+function minutosTarea(t){
+  const a = timeToMinutes(t.ini), b = timeToMinutes(t.fin);
+  return (a !== null && b !== null && b > a) ? b - a : 0;
 }
-// Tarea final del formulario: '' (detectar), una de la lista o el texto escrito a mano
-function tipoTareaElegida(){
-  const v = $('f-tipoTarea').value;
-  return v === TIPO_OTROS ? $('f-tipoOtros').value.replace(/\s+/g, ' ').trim() : v;
+function renderTareas(){
+  const wrap = $('tareasList');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  const nombres = getCatalogo().map(c => c.nombre);
+  tareas.forEach((t, i) => {
+    // si la tarea elegida ya no está en la lista (se renombró), se conserva como texto escrito a mano
+    if(t.sel && t.sel !== TIPO_OTROS && !nombres.includes(t.sel)){ t.otro = t.sel; t.sel = TIPO_OTROS; }
+    const row = document.createElement('div');
+    row.className = 'tarea-row';
+    const top = document.createElement('div');
+    top.className = 'tarea-top';
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', 'Tipo de tarea ' + (i + 1));
+    const add = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.appendChild(o); };
+    add('', i === 0 ? 'Detectar automáticamente' : 'Elige la tarea…');
+    nombres.forEach(n => add(n, n));
+    add(TIPO_OTROS, 'Otros… (escribir a mano)');
+    sel.value = t.sel;
+    top.appendChild(sel);
+    if(tareas.length > 1){
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'parada-del'; del.setAttribute('aria-label', 'Quitar tarea'); del.textContent = '×';
+      del.addEventListener('click', () => { tareas.splice(i, 1); renderTareas(); });
+      top.appendChild(del);
+    }
+    row.appendChild(top);
+    const otro = document.createElement('input');
+    otro.type = 'text'; otro.className = 'tarea-otro'; otro.maxLength = 120;
+    otro.placeholder = 'Escribe aquí la tarea que se va a realizar';
+    otro.value = t.otro; otro.hidden = t.sel !== TIPO_OTROS;
+    otro.style.marginTop = '8px';
+    row.appendChild(otro);
+    if(tareas.length > 1){
+      const tm = document.createElement('div');
+      tm.className = 'row-2 tarea-tiempo';
+      tm.innerHTML = '<div><label>Desde</label><input type="time" data-k="ini"></div><div><label>Hasta</label><input type="time" data-k="fin"></div>';
+      tm.querySelectorAll('input').forEach(inp => {
+        inp.value = t[inp.dataset.k] || '';
+        const guardar = () => { t[inp.dataset.k] = inp.value; actualizarHintTarea(); };
+        inp.addEventListener('input', guardar); inp.addEventListener('change', guardar);
+      });
+      row.appendChild(tm);
+    }
+    sel.addEventListener('change', () => {
+      t.sel = sel.value;
+      otro.hidden = t.sel !== TIPO_OTROS;
+      if(otro.hidden){ otro.value = ''; t.otro = ''; }
+      else setTimeout(() => otro.focus(), 0);
+      clearFieldError('tipoOtros');
+      actualizarHintTarea();
+    });
+    otro.addEventListener('input', () => { t.otro = otro.value; clearFieldError('tipoOtros'); actualizarHintTarea(); });
+    wrap.appendChild(row);
+  });
+  $('addTareaBtn').textContent = tareas.length > 1 ? '+ Añadir otra tarea' : '+ Añadir otra tarea del mismo día';
+  actualizarHintTarea();
 }
+// Se mantiene el nombre antiguo: se llama al cambiar la lista de tareas en Ajustes
+function renderTipoTareaOptions(){ renderTareas(); }
+$('addTareaBtn').addEventListener('click', () => {
+  tareas.push(nuevaTarea());
+  renderTareas();
+  const ult = $('tareasList').lastElementChild;
+  if(ult){ const s = ult.querySelector('select'); if(s) s.focus(); }
+});
+// Tareas finales del parte con su tiempo. Con una sola tarea en "Detectar automáticamente" devuelve [] (se detecta por la actividad, como siempre)
+function tareasDetalle(){
+  const out = [], idx = new Map();
+  const hayOtras = tareas.slice(1).some(t => t.sel && (t.sel !== TIPO_OTROS || t.otro.trim()));
+  tareas.forEach((t, i) => {
+    let v = t.sel === TIPO_OTROS ? t.otro.replace(/\s+/g, ' ').trim() : t.sel;
+    if(!v && i === 0 && hayOtras) v = detectarTarea($('f-actividad').value, getCatalogo());
+    if(!v) return;
+    const k = normTxt(v), min = minutosTarea(t);
+    if(idx.has(k)){ out[idx.get(k)].min += min; return; }
+    idx.set(k, out.length);
+    out.push({ n: v, inicio: t.ini || '', fin: t.fin || '', min });
+  });
+  return out;
+}
+function tareasElegidas(){ return tareasDetalle().map(d => d.n); }
 function actualizarHintTarea(){
   const hint = $('tipoTareaHint');
   if(!hint) return;
-  const elegida = tipoTareaElegida();
-  const texto = $('f-actividad').value.trim();
-  if($('f-tipoTarea').value === TIPO_OTROS){
-    hint.innerHTML = elegida ? 'Tarea elegida: <b>' + escapeHtml(elegida) + '</b>' : 'Escribe a mano la tarea que se va a realizar.';
+  const det = tareasDetalle();
+  if(tareas.length > 1){
+    if(!det.length){ hint.textContent = ''; return; }
+    const todos = det.every(d => d.min > 0);
+    hint.innerHTML = '<b>' + det.length + (det.length === 1 ? ' tarea' : ' tareas') + '</b> en este parte. ' +
+      (todos ? 'Tiempos: ' + det.map(d => fmtMin(d.min)).join(' + ') + '.' : 'Indica desde/hasta de cada tarea para que el Baremo reparta bien el tiempo (si no, se reparte a partes iguales).');
     return;
   }
-  if(elegida){ hint.innerHTML = 'Tarea elegida: <b>' + escapeHtml(elegida) + '</b>'; return; }
-  const det = detectarTarea(texto, getCatalogo());
-  if(det) hint.innerHTML = 'Detectada automáticamente: <b>' + escapeHtml(det) + '</b>';
+  const t = tareas[0];
+  const texto = $('f-actividad').value.trim();
+  if(t.sel === TIPO_OTROS){
+    hint.innerHTML = det.length ? 'Tarea elegida: <b>' + escapeHtml(det[0].n) + '</b>' : 'Escribe a mano la tarea que se va a realizar.';
+    return;
+  }
+  if(det.length){ hint.innerHTML = 'Tarea elegida: <b>' + escapeHtml(det[0].n) + '</b>'; return; }
+  const dt = detectarTarea(texto, getCatalogo());
+  if(dt) hint.innerHTML = 'Detectada automáticamente: <b>' + escapeHtml(dt) + '</b>';
   else if(texto.length >= 4) hint.textContent = 'No se ha podido clasificar. Si quieres, elige la tarea en la lista.';
   else hint.textContent = '';
 }
 $('f-actividad').addEventListener('input', actualizarHintTarea);
-$('f-tipoTarea').addEventListener('change', ()=>{
-  mostrarTipoOtros();
-  actualizarHintTarea();
-  if($('f-tipoTarea').value === TIPO_OTROS) setTimeout(()=> $('f-tipoOtros').focus(), 0);
-});
-$('f-tipoOtros').addEventListener('input', ()=>{ clearFieldError('tipoOtros'); actualizarHintTarea(); });
 
 /* --- Pantalla del baremo --- */
 function renderBaremo(){
@@ -1128,6 +1255,7 @@ function renderBaremo(){
   }
   let nota = 'Cada trabajo suma las horas de todos los días del mismo Nº de parte y actividad. «Personas» es el número medio de operarios que intervinieron. H-pers. = horas de trabajo sumando a todas las personas. Las filas en gris tienen menos de 3 trabajos: son orientativas.';
   if(res.sinHoras) nota += ' ' + res.sinHoras + (res.sinHoras === 1 ? ' parte no se cuenta' : ' partes no se cuentan') + ' por no tener horas.';
+  if(res.repartoIgual) nota += ' ' + res.repartoIgual + (res.repartoIgual === 1 ? ' parte con varias tareas sin horario por tarea reparte' : ' partes con varias tareas sin horario por tarea reparten') + ' su tiempo a partes iguales.';
   $('baremoNota').textContent = nota;
 }
 $('baremoBuscar').addEventListener('input', renderBaremo);
@@ -1649,7 +1777,8 @@ function enlaceMapa(u){ return 'https://www.google.com/maps?q=' + u.lat.toFixed(
 
 /* ---------------- Validation ---------------- */
 function clearFieldError(key){
-  const map = { numero:'f-numero', fechaReal:'f-fechaReal', empresa:'f-empresa', actividad:'f-actividad', tipoOtros:'f-tipoOtros' };
+  const map = { numero:'f-numero', fechaReal:'f-fechaReal', empresa:'f-empresa', actividad:'f-actividad' };
+  if(key === 'tipoOtros') document.querySelectorAll('.tarea-otro').forEach(e => e.classList.remove('err'));
   if(map[key]) $(map[key]).classList.remove('err');
   const err = $('err-'+key);
   if(err) err.classList.remove('show');
@@ -1667,7 +1796,11 @@ function validateForm(){
   if(!$('f-fechaReal').value){ setFieldError('fechaReal','f-fechaReal'); valid = false; }
   if(!$('f-empresa').value.trim()){ setFieldError('empresa','f-empresa'); valid = false; }
   if(!$('f-actividad').value.trim()){ setFieldError('actividad','f-actividad'); valid = false; }
-  if($('f-tipoTarea').value === TIPO_OTROS && !tipoTareaElegida()){ setFieldError('tipoOtros','f-tipoOtros'); valid = false; }
+  if(tareas.some(t => t.sel === TIPO_OTROS && !t.otro.trim())){
+    setFieldError('tipoOtros');
+    document.querySelectorAll('.tarea-otro').forEach(e => { if(!e.hidden && !e.value.trim()) e.classList.add('err'); });
+    valid = false;
+  }
   if(!selectedEstado){ setFieldError('estado'); valid = false; }
   if(selectedOperarios.size===0){ setFieldError('operario'); valid = false; }
   return valid;
@@ -1734,19 +1867,19 @@ $('parteForm').addEventListener('submit', async (e)=>{
 
   const creador = editingId ? ((original && original.creadoPor) || '') : emailActual;
   if(creador) data.creadoPor = creador;
-  const tipo = tipoTareaElegida();
-  if(tipo) data.tipoTarea = tipo;
+  const detTareas = tareasDetalle();
+  if(detTareas.length){ data.tipoTarea = detTareas[0].n; if(detTareas.length > 1){ data.tareas = detTareas.map(d => d.n); data.tareasDet = detTareas; } }
   if(parList.length){ data.paradas = parList; data.paradasMin = parList.reduce((s, x) => s + x.min, 0); }
   if(materiales.length) data.materiales = materiales.map(m => m.cant ? { nombre: m.nombre, cant: m.cant } : { nombre: m.nombre });
-  if(ubicacion) data.ubicacion = ubicacion;
   const emailCli = $('f-emailCliente').value.trim();
   if(emailCli) data.emailCliente = emailCli;
 
   const wasEditing = !!editingId;
+  const ubicGuardar = (!wasEditing && ubicacion) ? ubicacion : null;   // se toma antes de limpiar el formulario
   showToast(!navigator.onLine ? 'Parte guardado en este móvil. Se subirá solo al recuperar cobertura' : (wasEditing ? 'Parte actualizado' : 'Parte guardado correctamente'));
 
   try{ resetForm(); }catch(e){}
-  guardarParteEnNube(data);
+  guardarParteEnNube(data, ubicGuardar);
   if(data.firma) abrirEnvio(data);   // parte firmado: se ofrece enviarlo al cliente
 });
 
@@ -1756,9 +1889,9 @@ function resetForm(){
   editingId = null;
   $('parteForm').reset();
   paradas = []; materiales = []; ubicacion = null;
+  $('locBtn').hidden = false;
   renderParadas(); renderMatChips();
-  renderTipoTareaOptions('');
-  actualizarHintTarea();
+  tareas = [nuevaTarea()]; renderTareas();
   $('f-fechaReal').value = todayISO();
   $('f-facturada').checked = false;
   $('f-responsable').value = '';
@@ -1788,8 +1921,7 @@ function editParte(id){
   $('f-fechaReal').value = p.fechaReal || '';
   $('f-empresa').value = p.empresa || '';
   $('f-actividad').value = p.actividad || '';
-  renderTipoTareaOptions(p.tipoTarea || '');
-  actualizarHintTarea();
+  tareas = tareasDesdeLista(p.tareasDet && p.tareasDet.length ? p.tareasDet : (p.tareas && p.tareas.length ? p.tareas : (p.tipoTarea ? [p.tipoTarea] : []))); renderTareas();
   selectedEstado = p.estado;
   selectedOperarios = new Set((p.operario||'').split(',').map(s=>s.trim()).filter(Boolean));
   $('f-horaInicio').value = p.horaInicio || '';
@@ -1801,8 +1933,9 @@ function editParte(id){
   $('f-emailCliente').value = p.emailCliente || '';
   paradas = (p.paradas || []).map(x => ({ motivo: x.motivo, inicio: x.inicio || '', fin: x.fin || '', detalle: x.detalle || '' }));
   materiales = (p.materiales || []).map(m => ({ nombre: m.nombre, cant: m.cant || null }));
-  ubicacion = p.ubicacion || null;
+  ubicacion = ubicDe(p);
   ubicReq++;
+  $('locBtn').hidden = true;   // al editar no se cambia la ubicación original
   if(ubicacion) pintarUbicacion('ok'); else pintarUbicacion('', 'Sin ubicación en este parte');
   renderParadas(); renderMatChips();
   limpiarFirma();
@@ -1870,6 +2003,7 @@ function renderHistorial(){
     normTxt(p.numero).includes(q) ||
     normTxt(p.notas).includes(q) ||
     normTxt(p.tipoTarea).includes(q) ||
+    (p.tareas || []).some(t => normTxt(t).includes(q)) ||
     (p.materiales || []).some(m => normTxt(m.nombre).includes(q))
   );
 
@@ -1934,7 +2068,7 @@ function renderHistorial(){
         ${tarea ? `<div class="d-row"><div class="d-label">Tarea</div>${escapeHtml(tarea)}</div>` : ''}
         ${(p.materiales && p.materiales.length) ? `<div class="d-row"><div class="d-label">Materiales</div>${escapeHtml(textoMateriales(p.materiales))}</div>` : ''}
         ${p.notas ? `<div class="d-row"><div class="d-label">Notas</div>${escapeHtml(p.notas)}</div>` : ''}
-        ${p.ubicacion ? `<div class="d-row"><div class="d-label">Ubicación</div><a class="detail-link" href="${enlaceMapa(p.ubicacion)}" target="_blank" rel="noopener">${p.ubicacion.lat.toFixed(5)}, ${p.ubicacion.lon.toFixed(5)} · Ver en el mapa</a></div>` : ''}
+        ${(ubicDe(p) && esAdmin()) ? `<div class="d-row"><div class="d-label">Ubicación</div><a class="detail-link" href="${enlaceMapa(ubicDe(p))}" target="_blank" rel="noopener">${ubicDe(p).lat.toFixed(5)}, ${ubicDe(p).lon.toFixed(5)} · Ver en el mapa</a></div>` : ''}
         ${p.responsable ? `<div class="d-row"><div class="d-label">Cliente</div>${escapeHtml(p.responsable)}${p.dni ? ' · ' + escapeHtml(p.dni) : ''}${p.emailCliente ? '<br>' + escapeHtml(p.emailCliente) : ''}</div>` : ''}
         ${p.firma ? `<div class="d-row"><div class="d-label">Firma</div><img src="${p.firma}" style="max-width:100%;border-radius:6px;border:1px solid var(--line);margin-top:4px;background:#fff;" alt="Firma"></div>` : ''}
         ${bloqueado ? `<div class="lock-note">${candado} Parte firmado por el cliente: ya no se puede modificar. Si hay un error, avisa al administrador.</div>` : ''}
@@ -2076,10 +2210,10 @@ async function buildWorkbook(){
       p.notas || '',
       p.responsable || '',
       p.dni || '',
-      p.tipoTarea || '',
+      (p.tareas && p.tareas.length > 1 ? textoTareas(p) : (p.tipoTarea || '')),
       textoParadas(p.paradas),
       textoMateriales(p.materiales),
-      p.ubicacion ? p.ubicacion.lat.toFixed(5) + ', ' + p.ubicacion.lon.toFixed(5) : '',
+      ubicDe(p) ? ubicDe(p).lat.toFixed(5) + ', ' + ubicDe(p).lon.toFixed(5) : '',
       p.emailCliente || '',
     ]);
     row.getCell(2).numFmt = 'dd/mm/yyyy';
@@ -2193,7 +2327,7 @@ function generarPdfParte(p){
   fila('Fecha de realización', fecha(p.fechaReal));
   fila('Fecha de aviso', fecha(p.avisoFecha));
   fila('Actividad realizada', p.actividad);
-  fila('Tipo de tarea', tareaDeParte(p));
+  fila(p.tareas && p.tareas.length > 1 ? 'Tareas' : 'Tipo de tarea', textoTareas(p));
   fila('Estado', p.estado);
   fila('Operario(s)', p.operario);
   fila('Horario', (p.horaInicio || p.horaFin) ? (p.horaInicio || '--') + ' a ' + (p.horaFin || '--') : '');
@@ -2201,7 +2335,6 @@ function generarPdfParte(p){
   fila('Total horas', p.totalHorasFormato);
   fila('Materiales', textoMateriales(p.materiales));
   fila('Notas', p.notas);
-  if(p.ubicacion) fila('Ubicación', p.ubicacion.lat.toFixed(5) + ', ' + p.ubicacion.lon.toFixed(5));
   fila('Conforme (cliente)', [p.responsable, p.dni].filter(Boolean).join(' - '));
 
   if(p.firma){
