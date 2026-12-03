@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -91,7 +92,7 @@
   .field{margin-bottom:16px;}
   .field label{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--steel);margin-bottom:7px;}
   .row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-  input[type=text],input[type=date],input[type=time],input[type=number],input[type=email],textarea{
+  input[type=text],input[type=password],input[type=date],input[type=time],input[type=number],input[type=email],textarea{
     width:100%;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;
     padding:11px 12px;font-family:var(--font-body);font-size:14.5px;color:var(--ink);
     transition:border-color .15s, box-shadow .15s;
@@ -303,6 +304,76 @@
   .cfg-btn.del{color:var(--red);border-color:var(--red-soft);background:var(--red-soft);}
   .cfg-item textarea{min-height:58px;font-size:13px;}
   .cfg .btn-row{margin-top:14px;}
+
+  /* ---------- Novedades v2: paradas, materiales, ubicación, envío, productividad ---------- */
+  .rol-operario #fieldFacturada{display:none;}
+  .rol-operario .tab[data-tab="equipo"]{display:none;}
+  .firma-aviso{display:none;font-size:11.5px;color:var(--text-muted);margin-top:6px;line-height:1.4;}
+  .rol-operario .firma-aviso{display:block;}
+
+  .parada{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:11px;margin-bottom:9px;}
+  .parada-top{display:flex;gap:8px;margin-bottom:9px;}
+  .parada-top select{flex:1;}
+  .parada-del{flex-shrink:0;width:42px;border:1.5px solid var(--red-soft);background:var(--red-soft);color:var(--red);
+    border-radius:10px;font-size:18px;line-height:1;cursor:pointer;}
+  .parada label{font-size:9.5px;margin-bottom:5px;}
+
+  .mat-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px;}
+  .mat-chip{display:flex;align-items:center;gap:6px;background:var(--green-soft);color:var(--green);
+    padding:6px 6px 6px 11px;border-radius:999px;font-size:12px;font-weight:600;}
+  .mat-chip button{border:none;background:none;color:var(--green);cursor:pointer;font-size:15px;line-height:1;padding:0 4px;}
+  .mat-add{display:flex;gap:6px;}
+  .mat-add input[type=text]{flex:1;min-width:0;}
+  .mat-add input[type=number]{width:72px;flex-shrink:0;}
+  .mat-add button{flex-shrink:0;border:none;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;
+    font-family:var(--font-body);font-size:12.5px;font-weight:700;cursor:pointer;}
+
+  .loc-box{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);
+    border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;}
+  .loc-text{font-size:12.5px;color:var(--steel);line-height:1.4;min-width:0;}
+  .loc-text b{color:var(--ink);font-family:var(--font-mono);font-size:12px;}
+  .loc-box.ok{border-color:#BFE0CF;background:var(--green-soft);}
+  .loc-box.ko .loc-text{color:var(--red);}
+  .loc-btn{flex-shrink:0;border:none;background:var(--grey-soft);color:var(--ink);border-radius:8px;padding:8px 11px;
+    font-family:var(--font-body);font-size:11.5px;font-weight:700;cursor:pointer;}
+
+  .mat-filter{margin:-4px 0 14px;display:flex;align-items:center;gap:10px;}
+  .mat-filter label{flex-shrink:0;font-size:10.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--steel);}
+  .mat-filter select{padding:8px 32px 8px 11px;font-size:13px;}
+  .lock-note{display:flex;align-items:center;gap:6px;background:var(--grey-soft);color:var(--steel);border-radius:8px;
+    padding:8px 10px;font-size:11.5px;font-weight:600;margin-top:10px;line-height:1.35;}
+  .detail-link{color:var(--blue);font-weight:600;text-decoration:none;}
+
+  .sheet-back{position:absolute;inset:0;z-index:25;background:rgba(22,36,60,.55);display:flex;align-items:flex-end;}
+  .sheet-back[hidden]{display:none;}
+  .sheet{width:100%;background:var(--surface);border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+    max-height:90%;overflow-y:auto;}
+  .sheet-title{font-family:var(--font-display);font-weight:800;font-size:18px;color:var(--ink);}
+  .sheet-sub{font-size:12.5px;color:var(--text-muted);margin:3px 0 16px;}
+  .sheet .btn{margin-top:8px;}
+  .sheet .settings-help{margin:10px 0 0;}
+
+  .eq-periods{display:flex;gap:7px;overflow-x:auto;padding-bottom:12px;}
+  .eq-periods::-webkit-scrollbar{display:none;}
+  .eq-range{display:none;margin-bottom:12px;}
+  .eq-range.show{display:grid;}
+  .eq-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin-bottom:10px;}
+  .eq-top{display:flex;justify-content:space-between;align-items:baseline;}
+  .eq-name{font-family:var(--font-display);font-weight:700;font-size:15px;color:var(--ink);}
+  .eq-pct{font-family:var(--font-mono);font-weight:700;font-size:13px;color:var(--green);}
+  .eq-big{font-family:var(--font-mono);font-weight:700;font-size:21px;color:var(--ink);margin-top:6px;}
+  .eq-big span{font-family:var(--font-body);font-weight:500;font-size:11.5px;color:var(--text-muted);margin-left:5px;}
+  .eq-bar{height:8px;background:var(--grey-soft);border-radius:99px;overflow:hidden;margin:10px 0;}
+  .eq-bar i{display:block;height:100%;background:var(--green);border-radius:99px;}
+  .eq-stats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--text-muted);}
+  .eq-stats b{color:var(--ink);font-family:var(--font-mono);font-weight:700;}
+  .eq-row{display:grid;grid-template-columns:62px 1fr auto;gap:8px;font-size:12px;color:var(--steel);
+    padding:7px 0;border-top:1px dashed var(--line);align-items:baseline;}
+  .eq-row .f{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);}
+  .eq-row .h{font-family:var(--font-mono);font-weight:700;color:var(--ink);white-space:nowrap;}
+  .eq-row .h.fac{color:var(--green);}
+  [hidden]{display:none !important;}
+  .device{position:relative;}
 </style>
 </head>
 <body>
@@ -395,6 +466,8 @@
         <div class="field">
           <label for="f-tipoTarea">Tipo de tarea</label>
           <select id="f-tipoTarea"></select>
+          <input type="text" id="f-tipoOtros" maxlength="120" placeholder="Escribe aquí la tarea que se va a realizar" style="margin-top:8px;" hidden>
+          <div class="err-msg" id="err-tipoOtros">Escribe cuál es la tarea.</div>
           <div class="field-hint" id="tipoTareaHint"></div>
         </div>
 
@@ -422,17 +495,24 @@
         </div>
 
         <div class="field">
+          <label>Paradas (comida, urgencias…)</label>
+          <div id="paradasList"></div>
+          <button type="button" class="btn btn-secondary" id="addParadaBtn" style="margin-top:0;">+ Añadir parada</button>
+          <div class="field-hint" id="paradasResumen"></div>
+        </div>
+
+        <div class="field">
           <label>Total horas</label>
           <div class="hours-badge">
             <div class="left">
-              <div class="caption">Calculado automáticamente</div>
+              <div class="caption" id="hoursCaption">Calculado automáticamente</div>
               <div class="value" id="totalHorasValue">0h <span class="unit">00m</span></div>
             </div>
             <svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" id="fieldFacturada">
           <div class="toggle-row">
             <label style="margin:0;">Facturada</label>
             <label class="switch">
@@ -443,8 +523,28 @@
         </div>
 
         <div class="field">
-          <label for="f-notas">Notas (opcional)</label>
-          <textarea id="f-notas" placeholder="Observaciones, materiales usados, incidencias…"></textarea>
+          <label>Materiales utilizados</label>
+          <div class="mat-chips" id="matChips"></div>
+          <div class="mat-add">
+            <input type="text" id="f-matNombre" list="materialesList" placeholder="Material (ej. Cable 3x1.5)" autocomplete="off">
+            <input type="number" id="f-matCant" min="0" step="any" inputmode="decimal" placeholder="Cant.">
+            <button type="button" id="matAddBtn">Añadir</button>
+          </div>
+          <datalist id="materialesList"></datalist>
+          <div class="field-hint">Después podrás filtrar los partes anteriores por material.</div>
+        </div>
+
+        <div class="field">
+          <label for="f-notas">Notas / observaciones (opcional)</label>
+          <textarea id="f-notas" placeholder="Observaciones, incidencias…"></textarea>
+        </div>
+
+        <div class="field">
+          <label>Ubicación del dispositivo</label>
+          <div class="loc-box" id="locBox">
+            <div class="loc-text" id="locText">Sin ubicación</div>
+            <button type="button" class="loc-btn" id="locBtn">Obtener</button>
+          </div>
         </div>
 
         <div class="sep-section">
@@ -463,6 +563,11 @@
         </div>
 
         <div class="field">
+          <label for="f-emailCliente">Correo del cliente (para enviarle el parte)</label>
+          <input type="email" id="f-emailCliente" placeholder="cliente@empresa.com" autocomplete="off">
+        </div>
+
+        <div class="field">
           <label>Firma del responsable</label>
           <div class="firma-wrap" id="firmaWrap">
             <canvas id="firmaCanvas"></canvas>
@@ -472,6 +577,7 @@
             </button>
             <div class="firma-hint" id="firmaHint">Firme aquí con el dedo</div>
           </div>
+          <div class="firma-aviso">🔒 Cuando el cliente firme y guardes el parte, ya no se podrá modificar.</div>
         </div>
 
         <button type="submit" class="btn btn-primary">
@@ -497,6 +603,11 @@
       </div>
 
       <div class="filter-scroll" id="filterChips"></div>
+
+      <div class="mat-filter" id="matFilterWrap" hidden>
+        <label for="matFilter">Material</label>
+        <select id="matFilter"></select>
+      </div>
 
       <div id="historialList"></div>
     </section>
@@ -533,6 +644,36 @@
           <button type="button" class="btn btn-primary" id="cfgSave">Guardar tareas</button>
         </div>
       </details>
+    </section>
+
+    <!-- ===================== PRODUCTIVIDAD (solo administrador) ===================== -->
+    <section class="screen" id="screen-equipo">
+      <div class="screen-head">
+        <div>
+          <div class="screen-title">Productividad</div>
+          <div class="screen-desc" id="eqDesc">Horas trabajadas y facturadas por operario</div>
+        </div>
+      </div>
+
+      <div class="eq-periods" id="eqPeriodos"></div>
+      <div class="row-2 eq-range" id="eqRango">
+        <div class="field"><label for="eq-desde">Desde</label><input type="date" id="eq-desde"></div>
+        <div class="field"><label for="eq-hasta">Hasta</label><input type="date" id="eq-hasta"></div>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat-box"><div class="num" id="eqHoras">0</div><div class="lbl">Horas trabajadas</div></div>
+        <div class="stat-box"><div class="num" id="eqFact">0</div><div class="lbl">Horas facturadas</div></div>
+        <div class="stat-box"><div class="num" id="eqPct">0 %</div><div class="lbl">Facturado</div></div>
+      </div>
+
+      <div id="eqLista"></div>
+      <div class="bar-nota">Las horas de un parte cuentan completas para cada operario que trabajó en él. Se consideran facturadas las de los partes marcados como «Facturada».</div>
+
+      <button type="button" class="btn btn-primary" id="eqExportBtn" style="margin-top:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+        Exportar productividad a Excel
+      </button>
     </section>
 
     <!-- ===================== AJUSTES ===================== -->
@@ -601,6 +742,24 @@
     </section>
   </main>
 
+  <div class="sheet-back" id="sendSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sendTitle">
+      <div class="sheet-title" id="sendTitle">Parte guardado ✓</div>
+      <div class="sheet-sub" id="sendSub"></div>
+      <div class="field" style="margin-bottom:6px;">
+        <label for="send-email">Correo del cliente</label>
+        <input type="email" id="send-email" placeholder="cliente@empresa.com" autocomplete="off">
+      </div>
+      <button type="button" class="btn btn-primary" id="sendShareBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        Enviar parte al cliente por correo
+      </button>
+      <button type="button" class="btn btn-secondary" id="sendPdfBtn">Solo descargar el PDF</button>
+      <button type="button" class="btn btn-ghost" id="sendCloseBtn">Ahora no</button>
+      <div class="settings-help">En el móvil se abre el menú de compartir con el PDF del parte adjunto: elige tu aplicación de correo. En ordenador se descarga el PDF y se abre el correo para que lo adjuntes.</div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <nav class="tabbar">
@@ -615,6 +774,10 @@
     <button class="tab" data-tab="baremo">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
       Baremo
+    </button>
+    <button class="tab" data-tab="equipo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 010 5.6M18 14.4c1.8.9 3 2.7 3 5.6" /></svg>
+      Equipo
     </button>
     <button class="tab" data-tab="ajustes">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -641,6 +804,10 @@ let selectedOperarios = new Set();
 let editingId = null;
 let activeFilter = 'Todos';
 let confirmingDeleteId = null;
+let paradas = [];
+let materiales = [];
+let ubicacion = null;
+let activeMaterial = '';
 const DOMINIO_USUARIOS = '@registro-partes.app';
 const EMAIL_ADMIN = 'admin' + DOMINIO_USUARIOS;
 const EMAIL_OPERARIO = 'operario' + DOMINIO_USUARIOS;
@@ -649,7 +816,7 @@ let emailActual = '';
 let appIniciada = false;
 function esAdmin(){ return rolActual === 'admin'; }
 // El administrador edita todo; el operario, solo los partes creados desde la cuenta de operario
-function puedeEditar(p){ return esAdmin() || (rolActual === 'operario' && !!p && !!p.creadoPor && p.creadoPor === emailActual); }
+function puedeEditar(p){ return esAdmin() || (rolActual === 'operario' && !!p && !p.firma && !!p.creadoPor && p.creadoPor === emailActual); }
 
 const $ = (id) => document.getElementById(id);
 
@@ -712,6 +879,7 @@ async function loadAll(){
       const tabActiva = document.querySelector('.tab.active')?.dataset.tab;
       if(tabActiva === 'ajustes') renderAjustes();
       if(tabActiva === 'baremo') renderBaremo();
+      if(tabActiva === 'equipo') renderEquipo();
     }
   }, ()=>{ /* sin permisos o sin conexión: se mantienen los ajustes actuales */ });
 
@@ -723,10 +891,12 @@ async function loadAll(){
         resolve();
       }else{
         refreshEmpresasDatalist();
+        refreshMaterialesDatalist();
         const activeTab = document.querySelector('.tab.active')?.dataset.tab;
         if(activeTab === 'historial') renderHistorial();
         if(activeTab === 'ajustes') renderAjustes();
         if(activeTab === 'baremo') renderBaremo();
+        if(activeTab === 'equipo') renderEquipo();
       }
     }, (err)=>{
       if(!firestoreListo){ firestoreListo = true; resolve(); }
@@ -856,6 +1026,7 @@ function calcularBaremo(lista, catalogo){
 }
 
 /* --- Selector de tipo de tarea en el formulario --- */
+const TIPO_OTROS = '__otros__';
 function renderTipoTareaOptions(valor){
   const sel = $('f-tipoTarea');
   if(!sel) return;
@@ -865,14 +1036,35 @@ function renderTipoTareaOptions(valor){
   const add = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.appendChild(o); };
   add('', 'Detectar automáticamente');
   nombres.forEach(n => add(n, n));
-  if(actual && !nombres.includes(actual)) add(actual, actual);
-  sel.value = actual || '';
+  add(TIPO_OTROS, 'Otros… (escribir a mano)');
+  if(actual && actual !== TIPO_OTROS && !nombres.includes(actual)){
+    // tarea escrita a mano en un parte guardado: se muestra como "Otros…" con su texto
+    sel.value = TIPO_OTROS;
+    $('f-tipoOtros').value = actual;
+  }else{
+    sel.value = actual || '';
+  }
+  mostrarTipoOtros();
+}
+function mostrarTipoOtros(){
+  const otros = $('f-tipoTarea').value === TIPO_OTROS;
+  $('f-tipoOtros').hidden = !otros;
+  if(!otros){ $('f-tipoOtros').value = ''; clearFieldError('tipoOtros'); }
+}
+// Tarea final del formulario: '' (detectar), una de la lista o el texto escrito a mano
+function tipoTareaElegida(){
+  const v = $('f-tipoTarea').value;
+  return v === TIPO_OTROS ? $('f-tipoOtros').value.replace(/\s+/g, ' ').trim() : v;
 }
 function actualizarHintTarea(){
   const hint = $('tipoTareaHint');
   if(!hint) return;
-  const elegida = $('f-tipoTarea').value;
+  const elegida = tipoTareaElegida();
   const texto = $('f-actividad').value.trim();
+  if($('f-tipoTarea').value === TIPO_OTROS){
+    hint.innerHTML = elegida ? 'Tarea elegida: <b>' + escapeHtml(elegida) + '</b>' : 'Escribe a mano la tarea que se va a realizar.';
+    return;
+  }
   if(elegida){ hint.innerHTML = 'Tarea elegida: <b>' + escapeHtml(elegida) + '</b>'; return; }
   const det = detectarTarea(texto, getCatalogo());
   if(det) hint.innerHTML = 'Detectada automáticamente: <b>' + escapeHtml(det) + '</b>';
@@ -880,7 +1072,12 @@ function actualizarHintTarea(){
   else hint.textContent = '';
 }
 $('f-actividad').addEventListener('input', actualizarHintTarea);
-$('f-tipoTarea').addEventListener('change', actualizarHintTarea);
+$('f-tipoTarea').addEventListener('change', ()=>{
+  mostrarTipoOtros();
+  actualizarHintTarea();
+  if($('f-tipoTarea').value === TIPO_OTROS) setTimeout(()=> $('f-tipoOtros').focus(), 0);
+});
+$('f-tipoOtros').addEventListener('input', ()=>{ clearFieldError('tipoOtros'); actualizarHintTarea(); });
 
 /* --- Pantalla del baremo --- */
 function renderBaremo(){
@@ -1165,13 +1362,14 @@ document.querySelectorAll('.tab').forEach(btn=>{
   btn.addEventListener('click', ()=> switchTab(btn.dataset.tab));
 });
 function switchTab(name){
-  if((name === 'ajustes' || name === 'baremo') && !esAdmin()) return;
+  if((name === 'ajustes' || name === 'baremo' || name === 'equipo') && !esAdmin()) return;
   document.querySelectorAll('.tab').forEach(b=> b.classList.toggle('active', b.dataset.tab===name));
   document.querySelectorAll('.screen').forEach(s=> s.classList.remove('active'));
   $('screen-'+name).classList.add('active');
   if(name==='historial') renderHistorial();
   if(name==='ajustes') renderAjustes();
   if(name==='baremo') renderBaremo();
+  if(name==='equipo') renderEquipo();
 }
 
 /* ---------------- Chips: Estado ---------------- */
@@ -1250,6 +1448,55 @@ function renderOperarioChips(){
   }
 }
 
+/* ---------------- Paradas (comida, urgencias…) ---------------- */
+const MOTIVOS_PARADA = ['Comida', 'Urgencia', 'Otro'];
+function fmtMin(min){
+  min = Math.max(0, Math.round(min));
+  return Math.floor(min / 60) + 'h ' + String(min % 60).padStart(2, '0') + 'm';
+}
+function minutosParada(pa){
+  const a = timeToMinutes(pa.inicio), b = timeToMinutes(pa.fin);
+  return (a !== null && b !== null && b > a) ? b - a : 0;
+}
+function totalParadasMin(){ return paradas.reduce((s, pa) => s + minutosParada(pa), 0); }
+function renderParadas(){
+  const wrap = $('paradasList');
+  wrap.innerHTML = '';
+  paradas.forEach((pa, i) => {
+    const el = document.createElement('div');
+    el.className = 'parada';
+    el.innerHTML =
+      '<div class="parada-top"><select data-k="motivo">' + MOTIVOS_PARADA.map(m => '<option>' + m + '</option>').join('') + '</select>' +
+      '<button type="button" class="parada-del" aria-label="Quitar parada">×</button></div>' +
+      '<div class="row-2"><div><label>Desde</label><input type="time" data-k="inicio"></div>' +
+      '<div><label>Hasta</label><input type="time" data-k="fin"></div></div>' +
+      '<input type="text" data-k="detalle" placeholder="Detalle (opcional)" style="margin-top:8px;">';
+    el.querySelectorAll('[data-k]').forEach(inp => {
+      inp.value = pa[inp.dataset.k] || (inp.dataset.k === 'motivo' ? 'Comida' : '');
+      inp.addEventListener('input', () => { pa[inp.dataset.k] = inp.value; computeHoras(); });
+      inp.addEventListener('change', () => { pa[inp.dataset.k] = inp.value; computeHoras(); });
+    });
+    el.querySelector('.parada-del').addEventListener('click', () => { paradas.splice(i, 1); renderParadas(); computeHoras(); });
+    wrap.appendChild(el);
+  });
+  $('addParadaBtn').textContent = paradas.length ? '+ Añadir otra parada' : '+ Añadir parada';
+}
+$('addParadaBtn').addEventListener('click', () => {
+  paradas.push({ motivo: paradas.length ? 'Urgencia' : 'Comida', inicio: '', fin: '', detalle: '' });
+  renderParadas();
+  const ult = $('paradasList').lastElementChild;
+  if(ult){ const t = ult.querySelector('input[data-k="inicio"]'); if(t) t.focus(); }
+  computeHoras();
+});
+function paradasParaGuardar(){
+  return paradas.filter(pa => pa.inicio || pa.fin || (pa.detalle || '').trim())
+    .map(pa => ({ motivo: pa.motivo || 'Otro', inicio: pa.inicio || '', fin: pa.fin || '', detalle: (pa.detalle || '').trim(), min: minutosParada(pa) }));
+}
+function textoParadas(lista){
+  return (lista || []).map(pa => pa.motivo + (pa.inicio && pa.fin ? ' ' + pa.inicio + '–' + pa.fin : '') + (pa.min ? ' (' + fmtMin(pa.min) + ')' : '') +
+    (pa.detalle ? ': ' + pa.detalle : '')).join(' · ');
+}
+
 /* ---------------- Total horas ---------------- */
 function timeToMinutes(t){
   if(!t) return null;
@@ -1269,25 +1516,127 @@ function pintarHoras(totalMin){
   el.innerHTML = h + 'h <span class="unit">' + String(m).padStart(2,'0') + 'm</span>';
   return { decimal: Math.round((totalMin/60)*100)/100, formatted: h+'h '+String(m).padStart(2,'0')+'m' };
 }
+// Con horario (inicio y fin) se descuentan las paradas; las jornadas fijas ("todo el día", "media jornada") no se tocan
 function computeHoras(){
   const ini = timeToMinutes($('f-horaInicio').value);
   const fin = timeToMinutes($('f-horaFin').value);
+  const parMin = totalParadasMin();
+  const cap = $('hoursCaption'), resumen = $('paradasResumen');
+  resumen.textContent = parMin ? 'Total de paradas: ' + fmtMin(parMin) : '';
   if(ini!==null && fin!==null && fin>ini){
-    return pintarHoras(fin - ini);
+    cap.textContent = parMin ? 'Descontadas las paradas (' + fmtMin(parMin) + ')' : 'Calculado automáticamente';
+    return pintarHoras(Math.max(0, (fin - ini) - parMin));
   }
   const desdeNotas = minutosDesdeNotas($('f-notas').value);
   if(desdeNotas !== null){
+    cap.textContent = parMin ? 'Jornada fija: no se descuentan paradas' : 'Calculado automáticamente';
     return pintarHoras(desdeNotas);
   }
+  cap.textContent = 'Calculado automáticamente';
   return pintarHoras(0);
 }
 $('f-horaInicio').addEventListener('input', computeHoras);
 $('f-horaFin').addEventListener('input', computeHoras);
 $('f-notas').addEventListener('input', computeHoras);
 
+/* ---------------- Materiales utilizados ---------------- */
+function listaMateriales(){
+  // clave normalizada -> { nombre (primera grafía vista), n (nº de partes) }
+  const mapa = new Map();
+  for(const p of partes){
+    const vistos = new Set();
+    for(const m of (p.materiales || [])){
+      const k = normTxt(m.nombre);
+      if(!k) continue;
+      if(!mapa.has(k)) mapa.set(k, { nombre: m.nombre, n: 0 });
+      if(!vistos.has(k)){ mapa.get(k).n++; vistos.add(k); }
+    }
+  }
+  return mapa;
+}
+function refreshMaterialesDatalist(){
+  const dl = $('materialesList');
+  dl.innerHTML = '';
+  [...listaMateriales().values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).forEach(m => {
+    const o = document.createElement('option'); o.value = m.nombre; dl.appendChild(o);
+  });
+}
+function renderMatChips(){
+  const wrap = $('matChips');
+  wrap.innerHTML = '';
+  materiales.forEach((m, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'mat-chip';
+    const txt = document.createElement('span');
+    txt.textContent = m.nombre + (m.cant ? ' ×' + fmtNum(m.cant) : '');
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-label', 'Quitar material'); b.textContent = '×';
+    b.addEventListener('click', () => { materiales.splice(i, 1); renderMatChips(); });
+    chip.appendChild(txt); chip.appendChild(b);
+    wrap.appendChild(chip);
+  });
+}
+function addMaterial(){
+  const nombreIn = $('f-matNombre').value.replace(/\s+/g, ' ').trim();
+  if(!nombreIn) return false;
+  const cantRaw = $('f-matCant').value.replace(',', '.');
+  const cant = cantRaw !== '' && Number(cantRaw) > 0 ? Number(cantRaw) : null;
+  const k = normTxt(nombreIn);
+  const conocido = listaMateriales().get(k);
+  const nombre = conocido ? conocido.nombre : nombreIn;      // misma grafía que ya existe, para que el filtro agrupe
+  const ya = materiales.find(m => normTxt(m.nombre) === k);
+  if(ya){ if(cant !== null) ya.cant = (ya.cant || 0) + cant; }
+  else materiales.push({ nombre, cant });
+  $('f-matNombre').value = ''; $('f-matCant').value = '';
+  renderMatChips();
+  return true;
+}
+$('matAddBtn').addEventListener('click', () => { addMaterial(); $('f-matNombre').focus(); });
+['f-matNombre', 'f-matCant'].forEach(id => $(id).addEventListener('keydown', ev => {
+  if(ev.key === 'Enter'){ ev.preventDefault(); addMaterial(); $('f-matNombre').focus(); }
+}));
+function textoMateriales(lista){
+  return (lista || []).map(m => m.nombre + (m.cant ? ' x' + fmtNum(m.cant) : '')).join('; ');
+}
+
+/* ---------------- Ubicación del dispositivo ---------------- */
+let ubicReq = 0;
+function pintarUbicacion(estado, msg){
+  const box = $('locBox');
+  box.classList.toggle('ok', estado === 'ok');
+  box.classList.toggle('ko', estado === 'ko');
+  const t = $('locText');
+  if(estado === 'ok' && ubicacion){
+    t.innerHTML = '<b>' + ubicacion.lat.toFixed(5) + ', ' + ubicacion.lon.toFixed(5) + '</b>' +
+      (ubicacion.precision ? ' <span style="color:var(--text-muted)">(±' + Math.round(ubicacion.precision) + ' m)</span>' : '');
+    $('locBtn').textContent = 'Actualizar';
+  }else{
+    t.textContent = msg || 'Sin ubicación';
+    $('locBtn').textContent = estado === 'ko' ? 'Reintentar' : 'Obtener';
+  }
+}
+function pedirUbicacion(){
+  if(!('geolocation' in navigator)){ pintarUbicacion('ko', 'Este dispositivo no permite obtener la ubicación.'); return; }
+  const id = ++ubicReq;
+  pintarUbicacion('cargando', 'Obteniendo ubicación…');
+  navigator.geolocation.getCurrentPosition((pos) => {
+    if(id !== ubicReq) return;
+    ubicacion = { lat: pos.coords.latitude, lon: pos.coords.longitude, precision: pos.coords.accuracy || 0, ts: Date.now() };
+    pintarUbicacion('ok');
+  }, (err) => {
+    if(id !== ubicReq) return;
+    ubicacion = null;
+    const msg = err && err.code === 1 ? 'Permiso de ubicación denegado. Actívalo en el navegador y pulsa Reintentar.'
+      : err && err.code === 3 ? 'No se pudo obtener la ubicación a tiempo.' : 'Ubicación no disponible.';
+    pintarUbicacion('ko', msg);
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+$('locBtn').addEventListener('click', pedirUbicacion);
+function enlaceMapa(u){ return 'https://www.google.com/maps?q=' + u.lat.toFixed(6) + ',' + u.lon.toFixed(6); }
+
 /* ---------------- Validation ---------------- */
 function clearFieldError(key){
-  const map = { numero:'f-numero', fechaReal:'f-fechaReal', empresa:'f-empresa', actividad:'f-actividad' };
+  const map = { numero:'f-numero', fechaReal:'f-fechaReal', empresa:'f-empresa', actividad:'f-actividad', tipoOtros:'f-tipoOtros' };
   if(map[key]) $(map[key]).classList.remove('err');
   const err = $('err-'+key);
   if(err) err.classList.remove('show');
@@ -1299,12 +1648,13 @@ function setFieldError(key, inputId){
 }
 function validateForm(){
   let valid = true;
-  ['numero','fechaReal','empresa','actividad','estado','operario'].forEach(k=> clearFieldError(k));
+  ['numero','fechaReal','empresa','actividad','tipoOtros','estado','operario'].forEach(k=> clearFieldError(k));
 
   if(!$('f-numero').value.trim()){ setFieldError('numero','f-numero'); valid = false; }
   if(!$('f-fechaReal').value){ setFieldError('fechaReal','f-fechaReal'); valid = false; }
   if(!$('f-empresa').value.trim()){ setFieldError('empresa','f-empresa'); valid = false; }
   if(!$('f-actividad').value.trim()){ setFieldError('actividad','f-actividad'); valid = false; }
+  if($('f-tipoTarea').value === TIPO_OTROS && !tipoTareaElegida()){ setFieldError('tipoOtros','f-tipoOtros'); valid = false; }
   if(!selectedEstado){ setFieldError('estado'); valid = false; }
   if(selectedOperarios.size===0){ setFieldError('operario'); valid = false; }
   return valid;
@@ -1341,10 +1691,12 @@ $('f-actividad').addEventListener('input', ()=> clearFieldError('actividad'));
 $('parteForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
   if(!validateForm()) return;
+  addMaterial();   // si había un material escrito sin pulsar "Añadir", se incluye
 
   const original = editingId ? partes.find(p=> p.id===editingId) : null;
   if(editingId && !puedeEditar(original)){ showToast('No tienes permiso para editar este parte.'); resetForm(); return; }
   const horas = computeHoras();
+  const parList = paradasParaGuardar();
   const data = {
     id: editingId || ('p_'+Date.now()),
     numero: $('f-numero').value.trim(),
@@ -1358,23 +1710,31 @@ $('parteForm').addEventListener('submit', async (e)=>{
     horaFin: $('f-horaFin').value,
     totalHorasDecimal: horas.decimal,
     totalHorasFormato: horas.formatted,
-    facturada: $('f-facturada').checked,
+    // "Facturada" solo la gestiona el administrador; el operario conserva el valor que ya tenía el parte
+    facturada: esAdmin() ? $('f-facturada').checked : !!(original && original.facturada),
     notas: $('f-notas').value.trim(),
     responsable: $('f-responsable').value.trim(),
     dni: $('f-dni').value.trim(),
     firma: getFirmaBase64(),
-    createdAt: editingId ? ((partes.find(p=>p.id===editingId) || {}).createdAt || Date.now()) : Date.now(),
+    createdAt: editingId ? ((original || {}).createdAt || Date.now()) : Date.now(),
   };
 
   const creador = editingId ? ((original && original.creadoPor) || '') : emailActual;
   if(creador) data.creadoPor = creador;
-  if($('f-tipoTarea').value) data.tipoTarea = $('f-tipoTarea').value;
+  const tipo = tipoTareaElegida();
+  if(tipo) data.tipoTarea = tipo;
+  if(parList.length){ data.paradas = parList; data.paradasMin = parList.reduce((s, x) => s + x.min, 0); }
+  if(materiales.length) data.materiales = materiales.map(m => m.cant ? { nombre: m.nombre, cant: m.cant } : { nombre: m.nombre });
+  if(ubicacion) data.ubicacion = ubicacion;
+  const emailCli = $('f-emailCliente').value.trim();
+  if(emailCli) data.emailCliente = emailCli;
 
   const wasEditing = !!editingId;
   showToast(wasEditing ? 'Parte actualizado' : 'Parte guardado correctamente');
 
   try{ resetForm(); }catch(e){}
   guardarParteEnNube(data);
+  if(data.firma) abrirEnvio(data);   // parte firmado: se ofrece enviarlo al cliente
 });
 
 $('cancelEditBtn').addEventListener('click', ()=> resetForm());
@@ -1382,12 +1742,15 @@ $('cancelEditBtn').addEventListener('click', ()=> resetForm());
 function resetForm(){
   editingId = null;
   $('parteForm').reset();
+  paradas = []; materiales = []; ubicacion = null;
+  renderParadas(); renderMatChips();
   renderTipoTareaOptions('');
   actualizarHintTarea();
   $('f-fechaReal').value = todayISO();
   $('f-facturada').checked = false;
   $('f-responsable').value = '';
   $('f-dni').value = '';
+  $('f-emailCliente').value = '';
   limpiarFirma();
   selectedEstado = null;
   selectedOperarios = new Set();
@@ -1398,7 +1761,8 @@ function resetForm(){
   $('formTitle').textContent = 'Nuevo parte';
   $('saveBtnLabel').textContent = 'Guardar parte';
   $('cancelEditBtn').hidden = true;
-  ['numero','fechaReal','empresa','actividad','estado','operario'].forEach(k=> clearFieldError(k));
+  ['numero','fechaReal','empresa','actividad','tipoOtros','estado','operario'].forEach(k=> clearFieldError(k));
+  pedirUbicacion();   // coordenadas del dispositivo para el parte que se va a crear
 }
 
 function editParte(id){
@@ -1421,6 +1785,13 @@ function editParte(id){
   $('f-notas').value = p.notas || '';
   $('f-responsable').value = p.responsable || '';
   $('f-dni').value = p.dni || '';
+  $('f-emailCliente').value = p.emailCliente || '';
+  paradas = (p.paradas || []).map(x => ({ motivo: x.motivo, inicio: x.inicio || '', fin: x.fin || '', detalle: x.detalle || '' }));
+  materiales = (p.materiales || []).map(m => ({ nombre: m.nombre, cant: m.cant || null }));
+  ubicacion = p.ubicacion || null;
+  ubicReq++;
+  if(ubicacion) pintarUbicacion('ok'); else pintarUbicacion('', 'Sin ubicación en este parte');
+  renderParadas(); renderMatChips();
   limpiarFirma();
   if(p.firma) setFirmaDesdeBase64(p.firma);
   renderEstadoChips();
@@ -1455,20 +1826,44 @@ function renderFilterChips(){
     wrap.appendChild(chip);
   });
 }
+// Selector de material: solo aparece si algún parte tiene materiales registrados
+function renderMatFilter(){
+  const mapa = listaMateriales();
+  const wrap = $('matFilterWrap'), sel = $('matFilter');
+  wrap.hidden = mapa.size === 0;
+  if(activeMaterial && !mapa.has(activeMaterial)) activeMaterial = '';
+  sel.innerHTML = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Todos los materiales'; sel.appendChild(o0);
+  [...mapa.entries()].sort((a, b) => a[1].nombre.localeCompare(b[1].nombre, 'es')).forEach(([k, m]) => {
+    const o = document.createElement('option'); o.value = k; o.textContent = m.nombre + ' (' + m.n + ')'; sel.appendChild(o);
+  });
+  sel.value = activeMaterial;
+}
+$('matFilter').addEventListener('change', ()=>{ activeMaterial = $('matFilter').value; renderHistorial(); });
+
 function renderHistorial(){
   renderFilterChips();
-  const q = ($('searchInput').value || '').toLowerCase();
+  renderMatFilter();
+  const q = normTxt($('searchInput').value || '');
   const claveFecha = (p) => /^\d{4}-\d{2}-\d{2}$/.test(p.fechaReal || '') ? p.fechaReal : '0000-00-00';
   let list = [...partes].sort((a,b)=> claveFecha(b).localeCompare(claveFecha(a)) || b.createdAt-a.createdAt);
+  // Los tres filtros se combinan: estado + material + texto (cliente, actividad, operario, nº, notas, materiales, tarea)
   if(activeFilter!=='Todos') list = list.filter(p=> p.estado===activeFilter);
+  if(activeMaterial) list = list.filter(p=> (p.materiales || []).some(m => normTxt(m.nombre) === activeMaterial));
   if(q) list = list.filter(p=>
-    (p.empresa||'').toLowerCase().includes(q) ||
-    (p.actividad||'').toLowerCase().includes(q) ||
-    (p.operario||'').toLowerCase().includes(q) ||
-    (p.numero||'').toLowerCase().includes(q)
+    normTxt(p.empresa).includes(q) ||
+    normTxt(p.actividad).includes(q) ||
+    normTxt(p.operario).includes(q) ||
+    normTxt(p.numero).includes(q) ||
+    normTxt(p.notas).includes(q) ||
+    normTxt(p.tipoTarea).includes(q) ||
+    (p.materiales || []).some(m => normTxt(m.nombre).includes(q))
   );
 
-  $('historialCount').textContent = partes.length + (partes.length===1 ? ' parte registrado' : ' partes registrados');
+  const filtrando = activeFilter !== 'Todos' || !!activeMaterial || !!q;
+  $('historialCount').textContent = filtrando
+    ? list.length + ' de ' + partes.length + ' partes'
+    : partes.length + (partes.length===1 ? ' parte registrado' : ' partes registrados');
 
   const container = $('historialList');
   container.innerHTML = '';
@@ -1478,14 +1873,30 @@ function renderHistorial(){
       <div class="empty-state">
         <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
         <div class="t1">${partes.length===0 ? 'Todavía no hay partes' : 'Sin resultados'}</div>
-        <div class="t2">${partes.length===0 ? 'Crea el primer parte desde la pestaña Nuevo.' : 'Prueba a cambiar la búsqueda o el filtro.'}</div>
+        <div class="t2">${partes.length===0 ? 'Crea el primer parte desde la pestaña Nuevo.' : 'Prueba a cambiar la búsqueda o los filtros.'}</div>
       </div>`;
     return;
   }
 
+  const candado = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>';
   list.forEach(p=>{
     const card = document.createElement('div');
     card.className = 'card';
+    const bloqueado = rolActual === 'operario' && !!p.firma && p.creadoPor === emailActual;
+    const acciones = [];
+    if(puedeEditar(p)) acciones.push(`<div class="icon-btn" data-action="edit" data-id="${p.id}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v16h16v-7"/><path d="M18.5 2.5a2.121 2.121 0 113 3L10 17l-4 1 1-4z"/></svg>
+            Editar
+          </div>`);
+    if(p.firma) acciones.push(`<div class="icon-btn" data-action="send" data-id="${p.id}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+            Enviar al cliente
+          </div>`);
+    if(esAdmin()) acciones.push(`<div class="icon-btn danger" data-action="delete" data-id="${p.id}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+            Eliminar
+          </div>`);
+    const tarea = tareaDeParte(p);
     card.innerHTML = `
       <div class="card-top">
         <div>
@@ -1499,42 +1910,39 @@ function renderHistorial(){
         <span>${formatFechaShow(p.fechaReal)}</span>
         <span>${escapeHtml(p.operario||'—')}</span>
         <span>${p.totalHorasFormato || '0h 00m'}</span>
+        ${p.firma ? `<span style="color:var(--green)">${candado} Firmado</span>` : ''}
       </div>
       <div class="card-detail ${confirmingDeleteId === p.id ? 'show' : ''}" id="detail-${p.id}">
         <div class="d-row"><div class="d-label">Fecha aviso</div>${formatFechaShow(p.avisoFecha) || '—'}</div>
         <div class="d-row"><div class="d-label">Horario</div>${p.horaInicio || '—'} – ${p.horaFin || '—'}</div>
-        <div class="d-row"><div class="d-label">Facturada</div>${p.facturada ? 'Sí' : 'No'}</div>
-        ${tareaDeParte(p) ? `<div class="d-row"><div class="d-label">Tarea</div>${escapeHtml(tareaDeParte(p))}</div>` : ''}
+        ${(p.paradas && p.paradas.length) ? `<div class="d-row"><div class="d-label">Paradas</div>${escapeHtml(textoParadas(p.paradas))}</div>` : ''}
+        ${esAdmin() ? `<div class="d-row"><div class="d-label">Facturada</div>${p.facturada ? 'Sí' : 'No'}</div>` : ''}
+        ${tarea ? `<div class="d-row"><div class="d-label">Tarea</div>${escapeHtml(tarea)}</div>` : ''}
+        ${(p.materiales && p.materiales.length) ? `<div class="d-row"><div class="d-label">Materiales</div>${escapeHtml(textoMateriales(p.materiales))}</div>` : ''}
         ${p.notas ? `<div class="d-row"><div class="d-label">Notas</div>${escapeHtml(p.notas)}</div>` : ''}
-        ${p.responsable ? `<div class="d-row"><div class="d-label">Responsable</div>${escapeHtml(p.responsable)}${p.dni ? ' · ' + escapeHtml(p.dni) : ''}</div>` : ''}
+        ${p.ubicacion ? `<div class="d-row"><div class="d-label">Ubicación</div><a class="detail-link" href="${enlaceMapa(p.ubicacion)}" target="_blank" rel="noopener">${p.ubicacion.lat.toFixed(5)}, ${p.ubicacion.lon.toFixed(5)} · Ver en el mapa</a></div>` : ''}
+        ${p.responsable ? `<div class="d-row"><div class="d-label">Cliente</div>${escapeHtml(p.responsable)}${p.dni ? ' · ' + escapeHtml(p.dni) : ''}${p.emailCliente ? '<br>' + escapeHtml(p.emailCliente) : ''}</div>` : ''}
         ${p.firma ? `<div class="d-row"><div class="d-label">Firma</div><img src="${p.firma}" style="max-width:100%;border-radius:6px;border:1px solid var(--line);margin-top:4px;background:#fff;" alt="Firma"></div>` : ''}
+        ${bloqueado ? `<div class="lock-note">${candado} Parte firmado por el cliente: ya no se puede modificar. Si hay un error, avisa al administrador.</div>` : ''}
         ${confirmingDeleteId === p.id && esAdmin() ? `
         <div class="card-actions">
           <div class="icon-btn" data-action="cancel-delete" data-id="${p.id}">Cancelar</div>
           <div class="icon-btn danger" data-action="confirm-delete" data-id="${p.id}">Sí, eliminar</div>
         </div>
-        ` : (puedeEditar(p) ? `
-        <div class="card-actions">
-          <div class="icon-btn" data-action="edit" data-id="${p.id}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v16h16v-7"/><path d="M18.5 2.5a2.121 2.121 0 113 3L10 17l-4 1 1-4z"/></svg>
-            Editar
-          </div>
-          ${esAdmin() ? `<div class="icon-btn danger" data-action="delete" data-id="${p.id}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
-            Eliminar
-          </div>` : ''}
-        </div>
-        ` : '')}
+        ` : (acciones.length ? `<div class="card-actions">${acciones.join('')}</div>` : '')}
       </div>
     `;
     card.addEventListener('click', (ev)=>{
-      if(ev.target.closest('.icon-btn')) return;
+      if(ev.target.closest('.icon-btn') || ev.target.closest('a')) return;
       $('detail-'+p.id).classList.toggle('show');
     });
     container.appendChild(card);
   });
 
   container.querySelectorAll('[data-action="edit"]').forEach(b=> b.addEventListener('click', ()=> editParte(b.dataset.id)));
+  container.querySelectorAll('[data-action="send"]').forEach(b=> b.addEventListener('click', ()=>{
+    const p = partes.find(x=> x.id===b.dataset.id); if(p) abrirEnvio(p);
+  }));
   container.querySelectorAll('[data-action="delete"]').forEach(b=> b.addEventListener('click', ()=>{
     confirmingDeleteId = b.dataset.id;
     renderHistorial();
@@ -1614,7 +2022,8 @@ function timeAsDate(hhmm){
   return new Date(2000, 0, 1, Math.floor(mins/60), mins%60);
 }
 async function buildWorkbook(){
-  const headers = ['Nº Parte','Fecha Aviso','Fecha Realización','Empresa/cliente','Actividad','Estado','Operario','Hora Inicio','Hora Fin','Total Horas','Facturada','Notas','Responsable','DNI'];
+  const headers = ['Nº Parte','Fecha Aviso','Fecha Realización','Empresa/cliente','Actividad','Estado','Operario','Hora Inicio','Hora Fin','Total Horas','Facturada','Notas','Responsable','DNI',
+                   'Tipo de tarea','Paradas','Materiales','Ubicación','Correo cliente'];
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('TRABAJOS DIARIOS', { views: [{ showGridLines: false }] });
 
@@ -1653,19 +2062,27 @@ async function buildWorkbook(){
       p.notas || '',
       p.responsable || '',
       p.dni || '',
+      p.tipoTarea || '',
+      textoParadas(p.paradas),
+      textoMateriales(p.materiales),
+      p.ubicacion ? p.ubicacion.lat.toFixed(5) + ', ' + p.ubicacion.lon.toFixed(5) : '',
+      p.emailCliente || '',
     ]);
     row.getCell(2).numFmt = 'dd/mm/yyyy';
     row.getCell(3).numFmt = 'dd/mm/yyyy';
     row.getCell(8).numFmt = 'hh:mm AM/PM';
     row.getCell(9).numFmt = 'hh:mm AM/PM';
-    // Total Horas = Hora Fin (col. I) - Hora Inicio (col. H); si no hay horario (p. ej. "todo el día"), las horas ya calculadas
+    // Total Horas = Hora Fin (col. I) - Hora Inicio (col. H) - paradas; si no hay horario (p. ej. "todo el día"), las horas ya calculadas
     const totalDias = (Number(p.totalHorasDecimal) || 0) / 24;
     const tieneHorario = p.horaInicio && p.horaFin && timeToMinutes(p.horaFin) > timeToMinutes(p.horaInicio);
-    row.getCell(10).value = tieneHorario ? { formula: `I${rowIndex}-H${rowIndex}`, result: totalDias } : totalDias;
+    const parDias = (Number(p.paradasMin) || 0) / 1440;
+    row.getCell(10).value = tieneHorario
+      ? { formula: parDias ? `MAX(0,I${rowIndex}-H${rowIndex}-${parDias})` : `I${rowIndex}-H${rowIndex}`, result: totalDias }
+      : totalDias;
     row.getCell(10).numFmt = '[h]:mm';
     row.eachCell((c, colNumber) => {
       if (!c.font) c.font = { name: 'Century Gothic', size: 10 };
-      c.alignment = { ...c.alignment, vertical: 'middle', wrapText: colNumber === 5 };
+      c.alignment = { ...c.alignment, vertical: 'middle', wrapText: [5, 12, 16, 17].includes(colNumber) };
       c.border = { left: { style: 'thin', color: { argb: 'FFE3E6EB' } } };
     });
     if (idx % 2 === 1) {
@@ -1677,10 +2094,12 @@ async function buildWorkbook(){
     { width: 11 }, { width: 13 }, { width: 15 }, { width: 24 }, { width: 44 },
     { width: 13 }, { width: 20 }, { width: 11 }, { width: 11 }, { width: 11 },
     { width: 10 }, { width: 32 }, { width: 22 }, { width: 13 },
+    { width: 28 }, { width: 34 }, { width: 34 }, { width: 22 }, { width: 26 },
   ];
 
   return wb;
 }
+
 async function exportExcel(){
   if(partes.length===0){ showToast('Todavía no hay partes que exportar'); return; }
   try{
@@ -1701,6 +2120,293 @@ async function exportExcel(){
   }
 }
 $('exportBtnSettings').addEventListener('click', exportExcel);
+
+/* ---------------- PDF del parte y envío al cliente ---------------- */
+function generarPdfParte(p){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, M = 16, ETQ = 44;
+  const num = 'N.º ' + (p.numero || '');
+  let y;
+
+  const cabecera = () => {
+    doc.setFillColor(22, 36, 60); doc.rect(0, 0, W, 30, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17);
+    doc.text('Registro de trabajos', M, 14);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(169, 181, 200);
+    doc.text('Parte de trabajo', M, 21);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(217, 122, 52);
+    doc.text(num, W - M, 17, { align: 'right' });
+    y = 42;
+  };
+  const fila = (etq, valor) => {
+    if(valor === undefined || valor === null || String(valor).trim() === '') return;
+    const lineas = doc.splitTextToSize(String(valor), W - 2 * M - ETQ);
+    if(y + lineas.length * 5 + 3 > 280){ doc.addPage(); cabecera(); }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(124, 135, 152);
+    doc.text(etq.toUpperCase(), M, y);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(22, 36, 60);
+    doc.text(lineas, M + ETQ, y);
+    y += lineas.length * 5 + 3;
+    doc.setDrawColor(227, 230, 235); doc.line(M, y - 2, W - M, y - 2);
+  };
+
+  cabecera();
+  const fecha = (iso) => iso ? formatFechaShow(iso) : '';
+  fila('Cliente / empresa', p.empresa);
+  fila('Fecha de realización', fecha(p.fechaReal));
+  fila('Fecha de aviso', fecha(p.avisoFecha));
+  fila('Actividad realizada', p.actividad);
+  fila('Tipo de tarea', tareaDeParte(p));
+  fila('Estado', p.estado);
+  fila('Operario(s)', p.operario);
+  fila('Horario', (p.horaInicio || p.horaFin) ? (p.horaInicio || '--') + ' a ' + (p.horaFin || '--') : '');
+  fila('Paradas', textoParadas(p.paradas));
+  fila('Total horas', p.totalHorasFormato);
+  fila('Materiales', textoMateriales(p.materiales));
+  fila('Notas', p.notas);
+  if(p.ubicacion) fila('Ubicación', p.ubicacion.lat.toFixed(5) + ', ' + p.ubicacion.lon.toFixed(5));
+  fila('Conforme (cliente)', [p.responsable, p.dni].filter(Boolean).join(' - '));
+
+  if(p.firma){
+    let h = 30, w = 75;
+    try{
+      const pr = doc.getImageProperties(p.firma);
+      h = Math.min(40, 75 * pr.height / pr.width); w = h * pr.width / pr.height;
+    }catch(e){}
+    if(y + h + 18 > 280){ doc.addPage(); cabecera(); }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(124, 135, 152);
+    doc.text('FIRMA DEL CLIENTE', M, y + 2);
+    doc.setDrawColor(227, 230, 235); doc.roundedRect(M, y + 5, w + 6, h + 6, 2, 2);
+    doc.addImage(p.firma, 'PNG', M + 3, y + 8, w, h);
+    y += h + 16;
+  }
+  const n = doc.getNumberOfPages();
+  const ahora = new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+  for(let i = 1; i <= n; i++){
+    doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(124, 135, 152);
+    doc.text('Documento generado el ' + ahora + '  ·  Página ' + i + '/' + n, W / 2, 289, { align: 'center' });
+  }
+  const limpio = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  return { blob: doc.output('blob'), nombre: 'Parte_' + limpio(p.numero) + '_' + limpio(p.empresa) + '.pdf' };
+}
+function descargarBlob(blob, nombre){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=> URL.revokeObjectURL(url), 2000);
+}
+
+let envioParte = null;
+function abrirEnvio(p){
+  envioParte = p;
+  $('sendSub').textContent = 'Nº ' + p.numero + ' · ' + p.empresa;
+  $('send-email').value = p.emailCliente || '';
+  $('sendSheet').hidden = false;
+}
+function cerrarEnvio(){ $('sendSheet').hidden = true; envioParte = null; }
+function pdfDelEnvio(){
+  if(!envioParte) return null;
+  if(!(window.jspdf && window.jspdf.jsPDF)){ showToast('No se pudo preparar el PDF. Comprueba la conexión.'); return null; }
+  try{ return generarPdfParte(envioParte); }
+  catch(e){ showToast('No se pudo generar el PDF.'); return null; }
+}
+function correoValido(s){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s); }
+
+async function enviarPorCorreo(){
+  const p = envioParte; if(!p) return;
+  const email = $('send-email').value.trim();
+  if(email && !correoValido(email)){ showToast('El correo del cliente no parece válido'); return; }
+  const pdf = pdfDelEnvio(); if(!pdf) return;
+  const asunto = 'Parte de trabajo Nº ' + p.numero + ' - ' + p.empresa;
+  const cuerpo = 'Buenos días,\n\nLe remitimos el parte de trabajo Nº ' + p.numero + ' realizado el ' + formatFechaShow(p.fechaReal) +
+    '.\n\nUn saludo.';
+  const file = new File([pdf.blob], pdf.nombre, { type: 'application/pdf' });
+  if(navigator.canShare && navigator.canShare({ files: [file] })){
+    try{
+      if(email && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(email).catch(()=>{});
+      await navigator.share({ files: [file], title: asunto, text: cuerpo });
+      cerrarEnvio();
+      return;
+    }catch(e){
+      if(e && e.name === 'AbortError') return;   // el usuario cerró el menú de compartir
+    }
+  }
+  // Sin menú de compartir (ordenador): se descarga el PDF y se abre el correo con el destinatario rellenado
+  descargarBlob(pdf.blob, pdf.nombre);
+  const mailto = 'mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(cuerpo + '\n\n(Adjunta el PDF descargado)');
+  window.open(mailto, '_blank');
+  showToast('PDF descargado: adjúntalo al correo');
+}
+function descargarPdfDelEnvio(){
+  const pdf = pdfDelEnvio(); if(!pdf) return;
+  descargarBlob(pdf.blob, pdf.nombre);
+  showToast('PDF descargado');
+}
+$('sendShareBtn').addEventListener('click', enviarPorCorreo);
+$('sendPdfBtn').addEventListener('click', descargarPdfDelEnvio);
+$('sendCloseBtn').addEventListener('click', cerrarEnvio);
+$('sendSheet').addEventListener('click', (ev)=>{ if(ev.target === $('sendSheet')) cerrarEnvio(); });
+
+
+/* ---------------- Productividad por operario (solo administrador) ---------------- */
+let equipoPeriodo = 'todo';
+const PERIODOS_EQUIPO = [['mes','Este mes'], ['mesAnt','Mes anterior'], ['trim','Trimestre'], ['anio','Este año'], ['todo','Todo'], ['rango','Personalizado']];
+function isoLocal(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function rangoPeriodo(clave){
+  const h = new Date(), y = h.getFullYear(), m = h.getMonth();
+  if(clave === 'mes') return [isoLocal(new Date(y, m, 1)), isoLocal(new Date(y, m + 1, 0))];
+  if(clave === 'mesAnt') return [isoLocal(new Date(y, m - 1, 1)), isoLocal(new Date(y, m, 0))];
+  if(clave === 'trim'){ const q = Math.floor(m / 3) * 3; return [isoLocal(new Date(y, q, 1)), isoLocal(new Date(y, q + 3, 0))]; }
+  if(clave === 'anio') return [y + '-01-01', y + '-12-31'];
+  if(clave === 'rango') return [$('eq-desde').value || '0000-00-00', $('eq-hasta').value || '9999-12-31'];
+  return ['0000-00-00', '9999-12-31'];
+}
+// En los datos antiguos hay nombres recortados ("Constant"): si coincide con el inicio de un operario de la lista, se unifican
+function canonOperario(n){
+  const k = normTxt(n);
+  if(k.length >= 4){
+    const full = settings.operarios.find(o => { const ko = normTxt(o); return ko !== k && ko.startsWith(k); });
+    if(full) return full;
+  }
+  const exacto = settings.operarios.find(o => normTxt(o) === k);
+  return exacto || n;
+}
+function operariosDe(p){
+  const vistos = new Set();
+  return String(p.operario || '').split(',').map(s => s.trim()).filter(Boolean).map(canonOperario).filter(n => !vistos.has(n) && vistos.add(n));
+}
+// Cada operario cuenta las horas completas del parte en el que trabajó; son "facturadas" si el parte está marcado como Facturada
+function calcularProductividad(lista){
+  const mapa = new Map();
+  const total = { horas: 0, fact: 0, partes: lista.length };
+  for(const p of lista){
+    const horas = Number(p.totalHorasDecimal) || 0;
+    for(const o of operariosDe(p)){
+      let r = mapa.get(o);
+      if(!r){ r = { operario: o, partes: 0, horas: 0, fact: 0, detalle: [] }; mapa.set(o, r); }
+      r.partes++; r.horas += horas; if(p.facturada) r.fact += horas;
+      r.detalle.push({ p, horas });
+      total.horas += horas; if(p.facturada) total.fact += horas;
+    }
+  }
+  const filas = [...mapa.values()].map(r => ({ ...r, pend: r.horas - r.fact, pct: r.horas > 0 ? r.fact / r.horas * 100 : 0, media: r.partes ? r.horas / r.partes : 0 }))
+    .sort((a, b) => b.fact - a.fact || b.horas - a.horas || a.operario.localeCompare(b.operario, 'es'));
+  filas.forEach(r => r.detalle.sort((a, b) => (b.p.fechaReal || '').localeCompare(a.p.fechaReal || '')));
+  return { filas, total };
+}
+function partesDelPeriodo(){
+  const [d, h] = rangoPeriodo(equipoPeriodo);
+  return partes.filter(p => { const f = /^\d{4}-\d{2}-\d{2}$/.test(p.fechaReal || '') ? p.fechaReal : ''; return f && f >= d && f <= h; });
+}
+function renderEquipo(){
+  const wrapP = $('eqPeriodos');
+  wrapP.innerHTML = '';
+  PERIODOS_EQUIPO.forEach(([k, txt]) => {
+    const c = document.createElement('div');
+    c.className = 'filter-chip' + (equipoPeriodo === k ? ' active' : '');
+    c.textContent = txt;
+    c.addEventListener('click', () => { equipoPeriodo = k; renderEquipo(); });
+    wrapP.appendChild(c);
+  });
+  $('eqRango').classList.toggle('show', equipoPeriodo === 'rango');
+
+  const lista = partesDelPeriodo();
+  const { filas, total } = calcularProductividad(lista);
+  const pctTot = total.horas > 0 ? total.fact / total.horas * 100 : 0;
+  $('eqHoras').textContent = fmtNum(total.horas, 1);
+  $('eqFact').textContent = fmtNum(total.fact, 1);
+  $('eqPct').textContent = Math.round(pctTot) + ' %';
+  $('eqDesc').textContent = lista.length + (lista.length === 1 ? ' parte' : ' partes') + ' en el periodo';
+
+  const cont = $('eqLista');
+  cont.innerHTML = '';
+  if(!filas.length){
+    cont.innerHTML = '<div class="empty-state"><div class="t1">Sin datos en este periodo</div><div class="t2">Prueba con otro periodo.</div></div>';
+    return;
+  }
+  filas.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'eq-card';
+    const detalle = r.detalle.map(d => '<div class="eq-row"><span class="f">' + escapeHtml(formatFechaShow(d.p.fechaReal)) + '</span><span>Nº ' +
+      escapeHtml(d.p.numero) + ' · ' + escapeHtml(d.p.empresa) + '</span><span class="h' + (d.p.facturada ? ' fac' : '') + '">' + fmtNum(d.horas, 2) + ' h' +
+      (d.p.facturada ? ' ✓' : '') + '</span></div>').join('');
+    card.innerHTML =
+      '<div class="eq-top"><div class="eq-name">' + escapeHtml(r.operario) + '</div><div class="eq-pct">' + Math.round(r.pct) + ' % facturado</div></div>' +
+      '<div class="eq-big">' + fmtNum(r.fact, 1) + ' h<span>facturadas de ' + fmtNum(r.horas, 1) + ' h trabajadas</span></div>' +
+      '<div class="eq-bar"><i style="width:' + Math.min(100, r.pct).toFixed(1) + '%"></i></div>' +
+      '<div class="eq-stats"><span><b>' + r.partes + '</b> partes</span><span><b>' + fmtNum(r.pend, 1) + ' h</b> sin facturar</span>' +
+      '<span><b>' + fmtNum(r.media, 1) + ' h</b> de media por parte</span></div>' +
+      '<details class="bar-det"><summary>Ver los ' + r.partes + ' partes</summary>' + detalle + '</details>';
+    cont.appendChild(card);
+  });
+}
+$('eq-desde').addEventListener('input', renderEquipo);
+$('eq-hasta').addEventListener('input', renderEquipo);
+
+async function construirProductividadWorkbook(){
+  const lista = partesDelPeriodo();
+  const { filas, total } = calcularProductividad(lista);
+  const wb = new ExcelJS.Workbook();
+  const FONT = 'Century Gothic';
+  const estiloCab = (row) => row.eachCell(c => {
+    c.font = { name: FONT, size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16243C' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+  const [d, h] = rangoPeriodo(equipoPeriodo);
+  const etiqueta = (PERIODOS_EQUIPO.find(x => x[0] === equipoPeriodo) || [0, ''])[1] + (equipoPeriodo === 'rango' ? ' (' + d + ' a ' + h + ')' : '');
+
+  const ws = wb.addWorksheet('PRODUCTIVIDAD', { views: [{ showGridLines: false }] });
+  const cab = ['Operario', 'Partes', 'Horas trabajadas', 'Horas facturadas', 'Horas sin facturar', '% facturado', 'Horas medias por parte'];
+  ws.mergeCells(1, 1, 1, cab.length);
+  ws.getCell(1, 1).value = 'PRODUCTIVIDAD POR OPERARIO · ' + etiqueta.toUpperCase();
+  ws.getCell(1, 1).font = { name: FONT, size: 14, bold: true, color: { argb: 'FF16243C' } };
+  ws.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 28;
+  ws.addRow(cab); estiloCab(ws.getRow(2)); ws.getRow(2).height = 32;
+  filas.forEach((r, i) => {
+    const n = i + 3;
+    const row = ws.addRow([r.operario, r.partes, Math.round(r.horas * 100) / 100, Math.round(r.fact * 100) / 100, null, null, null]);
+    row.getCell(5).value = { formula: 'C' + n + '-D' + n, result: Math.round(r.pend * 100) / 100 };
+    row.getCell(6).value = { formula: 'IF(C' + n + '=0,0,D' + n + '/C' + n + ')', result: r.horas > 0 ? r.fact / r.horas : 0 };
+    row.getCell(7).value = { formula: 'IF(B' + n + '=0,0,C' + n + '/B' + n + ')', result: r.media };
+    [3, 4, 5, 7].forEach(c => { row.getCell(c).numFmt = '0.00'; });
+    row.getCell(6).numFmt = '0%';
+    row.eachCell(c => { c.font = { name: FONT, size: 10 }; c.alignment = { vertical: 'middle', horizontal: c.col === 1 ? 'left' : 'center' }; });
+    if(i % 2 === 1) row.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F5F7' } }; });
+  });
+  ws.columns = [{ width: 22 }, { width: 10 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 14 }, { width: 20 }];
+  const nota = ws.addRow([]);
+  const n2 = ws.addRow(['Las horas de un parte cuentan completas para cada operario que trabajó en él. Se consideran facturadas las de los partes marcados como Facturada.']);
+  n2.getCell(1).font = { name: FONT, size: 9, italic: true, color: { argb: 'FF7C8798' } };
+
+  const wd = wb.addWorksheet('DETALLE', { views: [{ showGridLines: false }] });
+  wd.addRow(['Fecha', 'Nº Parte', 'Operario', 'Cliente', 'Horas', 'Facturada']);
+  estiloCab(wd.getRow(1));
+  const filasDet = [];
+  filas.forEach(r => r.detalle.forEach(x => filasDet.push({ r, x })));
+  filasDet.sort((a, b) => a.r.operario.localeCompare(b.r.operario, 'es') || (a.x.p.fechaReal || '').localeCompare(b.x.p.fechaReal || ''));
+  filasDet.forEach(({ r, x }) => {
+    const row = wd.addRow([parseISODateLocal(x.p.fechaReal) || '', x.p.numero || '', r.operario, x.p.empresa || '', Math.round(x.horas * 100) / 100, x.p.facturada ? 'Sí' : 'No']);
+    row.getCell(1).numFmt = 'dd/mm/yyyy'; row.getCell(5).numFmt = '0.00';
+    row.eachCell(c => { c.font = { name: FONT, size: 10 }; });
+  });
+  wd.columns = [{ width: 13 }, { width: 11 }, { width: 18 }, { width: 28 }, { width: 10 }, { width: 11 }];
+  return wb;
+}
+async function exportarProductividad(){
+  if(!(window.ExcelJS)){ showToast('No se pudo cargar el generador de Excel. Comprueba la conexión.'); return; }
+  try{
+    const wb = await construirProductividadWorkbook();
+    const buffer = await wb.xlsx.writeBuffer();
+    descargarBlob(new Blob([buffer], { type: 'application/octet-stream' }), 'Productividad_por_operario_' + todayISO() + '.xlsx');
+    showToast('Excel exportado');
+  }catch(e){ showToast('No se pudo generar el Excel.'); }
+}
+$('eqExportBtn').addEventListener('click', exportarProductividad);
+
 
 /* ---------------- Email resumen ---------------- */
 $('emailBtnSettings').addEventListener('click', ()=>{
@@ -1736,6 +2442,7 @@ async function init(){
     renderEstadoChips();
     renderOperarioChips();
     refreshEmpresasDatalist();
+    refreshMaterialesDatalist();
     resetForm();
     setTimeout(initFirma, 0);
   }catch(e){
