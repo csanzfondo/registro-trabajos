@@ -205,7 +205,7 @@
 
   .toast{position:absolute;bottom:84px;left:50%;transform:translateX(-50%) translateY(10px);
     background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;
-    opacity:0;transition:.2s;pointer-events:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.4);white-space:nowrap;z-index:10;}
+    opacity:0;transition:.2s;pointer-events:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.4);width:max-content;max-width:calc(100% - 36px);text-align:center;line-height:1.35;z-index:40;}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
   .loading-veil{position:absolute;inset:0;background:var(--canvas);display:flex;align-items:center;justify-content:center;
@@ -373,6 +373,11 @@
   .eq-row .h{font-family:var(--font-mono);font-weight:700;color:var(--ink);white-space:nowrap;}
   .eq-row .h.fac{color:var(--green);}
   [hidden]{display:none !important;}
+  .net-banner{flex-shrink:0;display:flex;align-items:flex-start;gap:9px;padding:9px 18px;font-size:12px;line-height:1.4;font-weight:600;}
+  .net-banner svg{flex-shrink:0;margin-top:1px;}
+  .net-banner.off{background:var(--signal-soft);color:#8A4A12;}
+  .net-banner.sync{background:var(--blue-soft);color:var(--blue);}
+  .pend-badge{display:inline-flex;align-items:center;gap:4px;color:#8A4A12;background:var(--signal-soft);border-radius:99px;padding:2px 8px;font-weight:700;}
   .device{position:relative;}
 </style>
 </head>
@@ -418,6 +423,11 @@
       <span id="userRoleLabel">Admin</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
     </button>
+  </div>
+
+  <div class="net-banner" id="netBanner" role="status" hidden>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16.1a5 5 0 017 0M12 20h.01"/></svg>
+    <span id="netBannerText"></span>
   </div>
 
   <main>
@@ -808,6 +818,7 @@ let paradas = [];
 let materiales = [];
 let ubicacion = null;
 let activeMaterial = '';
+let pendientes = new Set();   // partes guardados en este móvil que aún no han llegado a la base de datos
 const DOMINIO_USUARIOS = '@registro-partes.app';
 const EMAIL_ADMIN = 'admin' + DOMINIO_USUARIOS;
 const EMAIL_OPERARIO = 'operario' + DOMINIO_USUARIOS;
@@ -884,8 +895,10 @@ async function loadAll(){
   }, ()=>{ /* sin permisos o sin conexión: se mantienen los ajustes actuales */ });
 
   return new Promise((resolve)=>{
-    partesCol.onSnapshot((snapshot)=>{
+    partesCol.onSnapshot({ includeMetadataChanges: true }, (snapshot)=>{
       partes = snapshot.docs.map(d=> d.data());
+      pendientes = new Set(snapshot.docs.filter(d=> d.metadata && d.metadata.hasPendingWrites).map(d=> d.id));
+      actualizarEstadoRed(true);
       if(!firestoreListo){
         firestoreListo = true;
         resolve();
@@ -1730,7 +1743,7 @@ $('parteForm').addEventListener('submit', async (e)=>{
   if(emailCli) data.emailCliente = emailCli;
 
   const wasEditing = !!editingId;
-  showToast(wasEditing ? 'Parte actualizado' : 'Parte guardado correctamente');
+  showToast(!navigator.onLine ? 'Parte guardado en este móvil. Se subirá solo al recuperar cobertura' : (wasEditing ? 'Parte actualizado' : 'Parte guardado correctamente'));
 
   try{ resetForm(); }catch(e){}
   guardarParteEnNube(data);
@@ -1911,6 +1924,7 @@ function renderHistorial(){
         <span>${escapeHtml(p.operario||'—')}</span>
         <span>${p.totalHorasFormato || '0h 00m'}</span>
         ${p.firma ? `<span style="color:var(--green)">${candado} Firmado</span>` : ''}
+        ${pendientes.has(p.id) ? '<span class="pend-badge">⏳ Pendiente de subir</span>' : ''}
       </div>
       <div class="card-detail ${confirmingDeleteId === p.id ? 'show' : ''}" id="detail-${p.id}">
         <div class="d-row"><div class="d-label">Fecha aviso</div>${formatFechaShow(p.avisoFecha) || '—'}</div>
@@ -2121,6 +2135,28 @@ async function exportExcel(){
 }
 $('exportBtnSettings').addEventListener('click', exportExcel);
 
+/* ---------------- Estado de la conexión ---------------- */
+function actualizarEstadoRed(sinRender){
+  const b = $('netBanner'); if(!b) return;
+  const n = pendientes.size;
+  const txtN = n === 1 ? '1 parte pendiente de subir' : n + ' partes pendientes de subir';
+  if(!navigator.onLine){
+    b.className = 'net-banner off';
+    $('netBannerText').textContent = 'Sin cobertura. Puedes seguir creando partes: se guardan en este móvil y se subirán solos al recuperar la conexión.' + (n ? ' (' + txtN + ')' : '');
+    b.hidden = false;
+  }else if(n){
+    b.className = 'net-banner sync';
+    $('netBannerText').textContent = 'Subiendo ' + txtN + '… Mantén la app abierta hasta que termine.';
+    b.hidden = false;
+  }else{
+    b.hidden = true;
+  }
+  const tab = document.querySelector('.tab.active')?.dataset.tab;
+  if(sinRender !== true && tab === 'historial' && appIniciada) renderHistorial();
+}
+window.addEventListener('online', ()=> actualizarEstadoRed());
+window.addEventListener('offline', ()=> actualizarEstadoRed());
+
 /* ---------------- PDF del parte y envío al cliente ---------------- */
 function generarPdfParte(p){
   const { jsPDF } = window.jspdf;
@@ -2201,6 +2237,7 @@ function descargarBlob(blob, nombre){
 let envioParte = null;
 function abrirEnvio(p){
   envioParte = p;
+  $('sendTitle').textContent = navigator.onLine ? 'Parte guardado ✓' : 'Parte guardado en este móvil ✓';
   $('sendSub').textContent = 'Nº ' + p.numero + ' · ' + p.empresa;
   $('send-email').value = p.emailCliente || '';
   $('sendSheet').hidden = false;
@@ -2444,6 +2481,7 @@ async function init(){
     refreshEmpresasDatalist();
     refreshMaterialesDatalist();
     resetForm();
+    actualizarEstadoRed();
     setTimeout(initFirma, 0);
   }catch(e){
     partes = partes || [];
